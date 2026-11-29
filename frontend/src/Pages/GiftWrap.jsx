@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import { FaGift, FaCrown, FaCheck, FaShoppingCart, FaStar } from 'react-icons/fa';
 import { toast } from 'react-hot-toast';
 import useAuthStore from '../store/authStore';
 import axios from 'axios';
+import { MAX_GIFT_MESSAGE_LENGTH } from '../../../shared/giftWrap.js';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -12,8 +13,10 @@ export default function GiftWrapPage() {
   const [giftWraps, setGiftWraps] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedWrap, setSelectedWrap] = useState(null);
+  const [giftMessage, setGiftMessage] = useState('');
+  const [saving, setSaving] = useState(false);
   const [showPromo, setShowPromo] = useState(true);
-  const { user, fetchCartCount, getProfile, cartItems } = useAuthStore();
+  const { user, fetchCartCount, cartItems } = useAuthStore();
 
   useEffect(() => {
     const fetchGiftWraps = async () => {
@@ -33,7 +36,7 @@ export default function GiftWrapPage() {
     };
     fetchGiftWraps();
     fetchCartCount(); // Ensure cart items are loaded
-  }, []);
+  }, [fetchCartCount]);
 
   const isLuxeMember = user?.isLuxeMember || false;
   const giftWrapsLeft = user?.giftWrapsLeft || 0;
@@ -72,9 +75,10 @@ export default function GiftWrapPage() {
       return;
     }
 
+    setSaving(true);
     try {
       const response = await axios.post(`${backendUrl}/api/cart/add-giftwrap`, 
-        { giftWrapId: selectedWrap._id },
+        { giftWrapId: selectedWrap._id, message: giftMessage },
         { headers: { token: localStorage.getItem('token') } }
       );
 
@@ -87,7 +91,7 @@ export default function GiftWrapPage() {
     } catch (error) {
       console.error("Error adding gift wrap to cart", error);
       toast.error("Failed to add gift wrap to cart.");
-    }
+    } finally { setSaving(false); }
   }
   
     if (loading) {
@@ -99,7 +103,7 @@ export default function GiftWrapPage() {
         {/* Promo Banner */}
         <AnimatePresence>
           {showPromo && (
-            <motion.div
+            <Motion.div
               initial={{ y: -100 }}
               animate={{ y: 0 }}
               exit={{ y: -100 }}
@@ -134,7 +138,7 @@ export default function GiftWrapPage() {
                   ×
                 </button>
               </div>
-            </motion.div>
+            </Motion.div>
           )}
         </AnimatePresence>
   
@@ -161,7 +165,7 @@ export default function GiftWrapPage() {
                 </h2>
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                   {giftWraps.map((wrap) => (
-                    <motion.button
+                    <Motion.button
                       key={wrap._id}
                       type="button"
                       aria-pressed={selectedWrap?._id === wrap._id}
@@ -188,7 +192,7 @@ export default function GiftWrapPage() {
                         <p className="text-xs font-light text-gray-700 mb-1">{wrap.name}</p>
                         <p className="text-sm font-semibold" style={{ color: '#f47b7d' }}>{getDisplayedPrice(wrap)}</p>
                       </div>
-                    </motion.button>
+                    </Motion.button>
                   ))}
                 </div>
               </div>
@@ -220,6 +224,9 @@ export default function GiftWrapPage() {
   
                 {selectedWrap && (
                   <>
+                    <label htmlFor="gift-wrap-message" className="mb-2 block text-sm font-medium text-gray-700">Gift Message (Optional)</label>
+                    <textarea id="gift-wrap-message" rows={3} value={giftMessage} disabled={saving} maxLength={MAX_GIFT_MESSAGE_LENGTH} onChange={event => setGiftMessage(event.target.value)} className="mb-1 w-full rounded-lg border border-gray-200 p-3 text-sm focus:border-pink-400 focus:outline-none" placeholder="Add a personal message to your gift" />
+                    <p className="mb-4 text-right text-xs text-gray-500">{giftMessage.length}/{MAX_GIFT_MESSAGE_LENGTH}</p>
                     <div className="mb-6">
                       <div className="flex justify-between items-center">
                         <p className="text-lg font-light text-gray-800">Total</p>
@@ -227,16 +234,17 @@ export default function GiftWrapPage() {
                       </div>
                     </div>
   
-                    <motion.button
+                    <Motion.button
                       onClick={handleAddToCart}
+                      disabled={saving}
                       whileHover={{ scale: 1.02 }}
                       whileTap={{ scale: 0.98 }}
                       className="w-full py-3 rounded-full text-white font-light flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-all"
                       style={{ backgroundColor: '#f47b7d' }}
                     >
                       <FaShoppingCart />
-                      Add to Cart
-                    </motion.button>
+                      {saving ? 'Adding…' : 'Add to Cart'}
+                    </Motion.button>
                   </>
                 )}
   

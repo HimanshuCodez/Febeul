@@ -27,6 +27,7 @@ import productModel from "../models/productModel.js";
 import couponModel from "../models/couponModel.js"; // Import couponModel
 import counterModel from "../models/counterModel.js"; // Import counterModel
 import giftWrapModel from "../models/giftWrapModel.js"; // Import giftWrapModel
+import { getOrderGiftWrap, normalizeGiftMessage } from '../../shared/giftWrap.js';
 
 // Define pricing constants
 const SHIPPING_CHARGE_THRESHOLD = 499;
@@ -157,13 +158,15 @@ const calculateOrderPricing = async (userId, items, paymentMethod, giftWrapData,
 
     let giftWrapPrice = 0;
     if (giftWrapData) {
+        if (typeof giftWrapData !== 'object' || Array.isArray(giftWrapData)) throw new Error('Invalid gift wrap.');
+        const message = normalizeGiftMessage(giftWrapData.message);
         if (typeof giftWrapData._id !== 'string' || !/^[a-f\d]{24}$/i.test(giftWrapData._id)) throw new Error('Invalid gift wrap.');
         const wrap = await giftWrapModel.findById(giftWrapData._id);
         if (!wrap || !Number.isFinite(wrap.price) || wrap.price < 0) throw new Error('Invalid gift wrap.');
         giftWrapPrice = wrap.price;
         // Store only authoritative gift-wrap properties.
         for (const key of Object.keys(giftWrapData)) delete giftWrapData[key];
-        Object.assign(giftWrapData, { _id: String(wrap._id), name: wrap.name, image: wrap.image, price: wrap.price });
+        Object.assign(giftWrapData, { _id: String(wrap._id), name: wrap.name, image: wrap.image, price: wrap.price, message });
     }
 
     const user = await userModel.findById(userId); 
@@ -182,7 +185,10 @@ const calculateOrderPricing = async (userId, items, paymentMethod, giftWrapData,
         giftWrapPrice = 0; 
     }
 
-    if (giftWrapData) giftWrapData.price = giftWrapPrice;
+    if (giftWrapData) {
+        giftWrapData.price = giftWrapPrice;
+        giftWrapData.isComplimentary = isLuxeMember && giftWrapsLeft > 0 && giftWrapPrice === 0;
+    }
     let couponDiscount = 0;
     let couponOfferType = 'none';
     // Recalculate product coupons from current prices and eligibility; ignore submitted discounts.
@@ -267,6 +273,7 @@ const placeOrder = async (req,res) => {
             payment:false,
             date: Date.now(),
             giftWrap: giftWrapData,
+            isLuxeMemberAtTimeOfOrder: isLuxeMember,
             couponCode: finalCouponCode,
             couponOfferType,
             couponDiscount: totalCombinedDiscount,
@@ -283,10 +290,10 @@ const placeOrder = async (req,res) => {
         // Decrease stock
         await decreaseStock(processedItems);
 
-        await userModel.findByIdAndUpdate(userId,{cartData:[]})
+        await userModel.findByIdAndUpdate(userId,{cartData:[], giftWrap: null, giftWrapMessage: ''})
         
         // Decrement giftWrapsLeft if Luxe member used a gift wrap
-        if (isLuxeMember && giftWrapData) {
+        if (giftWrapData?.isComplimentary) {
             await userModel.findByIdAndUpdate(userId, { $inc: { giftWrapsLeft: -1 } });
         }
 
@@ -464,13 +471,13 @@ const verifyStripe = async (req,res) => {
                     console.error("Error sending Luxe welcome email (Stripe):", emailErr);
                 }
             } else {
-                await userModel.findByIdAndUpdate(userId, { cartData: [] });
+                await userModel.findByIdAndUpdate(userId, { cartData: [], giftWrap: null, giftWrapMessage: '' });
 
                 // Decrease stock
                 await decreaseStock(updatedOrder.items);
 
                 // Decrement giftWrapsLeft if Luxe member used a gift wrap
-                if (updatedOrder.isLuxeMemberAtTimeOfOrder && updatedOrder.giftWrap) {
+                if (getOrderGiftWrap(updatedOrder)?.isComplimentary) {
                     await userModel.findByIdAndUpdate(userId, { $inc: { giftWrapsLeft: -1 } });
                 }
 
@@ -654,7 +661,7 @@ const verifyRazorpay = async (req,res) => {
                         console.error("Error sending Luxe welcome email:", emailErr);
                     }
                 } else {
-                    await userModel.findByIdAndUpdate(userId, { cartData: [] });
+                    await userModel.findByIdAndUpdate(userId, { cartData: [], giftWrap: null, giftWrapMessage: '' });
 
                     // Update coupon usage
                     const usedCoupons = new Set();
@@ -682,7 +689,7 @@ const verifyRazorpay = async (req,res) => {
                     await decreaseStock(order.items);
 
                     // Decrement giftWrapsLeft if Luxe member used a gift wrap on a non-luxe order
-                    if (order.isLuxeMemberAtTimeOfOrder && order.giftWrap) {
+                    if (getOrderGiftWrap(order)?.isComplimentary) {
                         await userModel.findByIdAndUpdate(userId, { $inc: { giftWrapsLeft: -1 } });
                     }
 

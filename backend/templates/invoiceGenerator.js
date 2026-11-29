@@ -2,6 +2,7 @@ import PDFDocument from 'pdfkit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
+import { getOrderGiftWrap } from '../../shared/giftWrap.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -240,15 +241,30 @@ const buildInvoicePDF = (order, res) => {
         // TOTALS SECTION
         // 
         
-        const totalsY = currentY + 8;
-        const totalsLabelX = 380;
-        const totalsValX = 500;
+        const giftWrap = getOrderGiftWrap(order);
+        let totalsY = currentY + 8;
+        // Keep the totals and the personal message clear of the fixed footer.
+        if (totalsY + 230 > doc.page.height - 120) { doc.addPage(); totalsY = 30; }
+        const totalsLabelX = 340;
+        const totalsValX = 455;
+        let giftDetailsEndY = totalsY;
+        if (giftWrap) {
+            doc.font('Helvetica-Bold').fontSize(9).fillColor(primaryColor).text('Gift Wrap', 30, totalsY, { width: 280 });
+            doc.font('Helvetica').fontSize(8).text(`Style: ${giftWrap.name}`, 30, doc.y + 4, { width: 280 });
+            if (giftWrap.message) {
+                doc.font('Helvetica-Bold').text('Gift message:', 30, doc.y + 7, { width: 280 });
+                doc.font('Helvetica').text(giftWrap.message, 30, doc.y + 3, { width: 280 });
+            }
+            giftDetailsEndY = doc.y;
+        }
 
         const addTotalRow = (label, value, isBold = false) => {
             doc.font(isBold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9).fillColor(primaryColor);
-            doc.text(label, totalsLabelX, doc.y, { width: 110, align: 'right' });
-            doc.text(value, totalsValX, doc.y - 9, { width: 65, align: 'right' });
-            doc.moveDown(0.4);
+            const startY = doc.y;
+            doc.text(label, totalsLabelX, startY, { width: 105, align: 'right' });
+            const labelEndY = doc.y;
+            doc.text(value, totalsValX, startY, { width: 110, align: 'right' });
+            doc.y = Math.max(labelEndY, doc.y) + 4;
         };
 
         doc.y = totalsY;
@@ -260,7 +276,7 @@ const buildInvoicePDF = (order, res) => {
             addTotalRow('Discount:', `- INR ${order.couponDiscount.toFixed(2)}`);
             if (order.couponOfferType && order.couponOfferType !== 'none') {
                 const offerLabel = order.couponOfferType === 'prepaid' ? '(Prepaid Offer)' : '(COD Offer)';
-                doc.fontSize(7).font('Helvetica-Bold').fillColor('#155724').text(offerLabel, totalsLabelX, doc.y - 7, { width: 110, align: 'right' });
+                doc.fontSize(7).font('Helvetica-Bold').fillColor('#155724').text(offerLabel, totalsLabelX, doc.y, { width: 105, align: 'right' });
                 doc.moveDown(0.2);
             }
         }
@@ -291,41 +307,21 @@ const buildInvoicePDF = (order, res) => {
 
         // Subtotal row (Placed below taxation as requested)
         addTotalRow('Subtotal:', `INR ${discountedAmount.toFixed(2)}`);
+        if (giftWrap) addTotalRow('Gift Wrap:', giftWrap.price > 0 ? `INR ${giftWrap.price.toFixed(2)}` : giftWrap.priceLabel);
         
         addTotalRow('Shipping Charges:', order.shippingCharge > 0 ? `INR ${order.shippingCharge.toFixed(2)}` : 'FREE');
         if (order.codCharge > 0) addTotalRow('COD Charges:', `INR ${order.codCharge.toFixed(2)}`);
         
-        // Add Gift Wrap Style and Price
-        if (order.giftWrap) {
-            const startY = doc.y;
-            
-            // Add pricing row on the right
-            if (order.giftWrap.price > 0) {
-                addTotalRow('Gift Wrap:', `INR ${order.giftWrap.price.toFixed(2)}`);
-            }
-            
-            // Add style on the left, aligned with the price
-            if (order.giftWrap.name) {
-                const endY = doc.y;
-                doc.y = startY;
-                doc.fontSize(8).font('Helvetica-Bold').fillColor(primaryColor)
-                   .text(`Gift Wrap Style: ${order.giftWrap.name}`, 30);
-                doc.y = Math.max(endY, doc.y);
-            }
-
-            // Line below the Gift Wrap info
-            doc.moveDown(0.5);
-            doc.strokeColor(borderColor).lineWidth(0.5).moveTo(30, doc.y).lineTo(doc.page.width - 30, doc.y).stroke();
-            doc.moveDown(0.5);
-        }
+        doc.y = Math.max(doc.y, giftDetailsEndY);
 
         doc.moveDown(0.3);
         doc.strokeColor(primaryColor).lineWidth(1).moveTo(totalsLabelX + 20, doc.y).lineTo(doc.page.width - 30, doc.y).stroke();
         doc.moveDown(0.3);
         
         doc.fontSize(11).font('Helvetica-Bold');
-        doc.text('Grand Total:', totalsLabelX, doc.y, { width: 110, align: 'right' });
-        doc.text(`INR ${order.orderTotal.toFixed(2)}`, totalsValX, doc.y - 11, { width: 65, align: 'right' });
+        const grandTotalY = doc.y;
+        doc.text('Grand Total:', totalsLabelX, grandTotalY, { width: 105, align: 'right' });
+        doc.text(`INR ${order.orderTotal.toFixed(2)}`, totalsValX, grandTotalY, { width: 110, align: 'right' });
 
         // 
         // TERMS & FOOTER

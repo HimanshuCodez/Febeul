@@ -29,6 +29,7 @@ const userSchema = new mongoose.Schema({
         ref: 'giftWrap',
         default: null
     },
+    giftWrapMessage: { type: String, default: '', maxlength: 200 },
     // Legacy product-level wishlist; migrated lazily into wishlistItems by getWishlist.
     wishlist: [{ type: mongoose.Schema.Types.ObjectId, ref: 'product' }],
     wishlistItems: [{

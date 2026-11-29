@@ -16,6 +16,7 @@ async function fixture(page, options = {}) {
     calls: [], errors: [], cartError: false, orderError: false, holdCoupon: false, releaseCoupon: null,
     cartItems: [{ ...structuredClone(product), ...(options.noProductCoupon ? { appliedCoupon: null, discountAmount: 0 } : {}) }],
     holdRemoval: false, releaseRemoval: null, removalError: false, couponResponseError: false,
+    giftWrap: options.giftWrap ? structuredClone(wrap) : null, giftWrapError: false,
     user: { _id: '507f1f77bcf86cd799439022', name: 'Local shopper', email: 'shopper@example.test', isLuxeMember: Boolean(options.member), giftWrapsLeft: options.member ? 2 : 0, addresses: options.noAddress ? [] : [{ ...address }, { ...address, _id: 'address-work', name: 'Work address', address: '24 Market Road', zip: '110002', addressType: 'Business' }] },
   };
   await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -36,7 +37,16 @@ async function fixture(page, options = {}) {
       if (url.pathname === '/api/cms/pincodeBlocklist') return reply({ success: true, content: { entries: [{ pincode: '110002', blockCod: true }] } });
       if (url.pathname === '/api/cart/get') {
         if (options.cartError || state.cartError) return route.fulfill({ status: 503, json: { success: false } });
-        return reply({ success: true, cartItems: options.empty ? [] : state.cartItems, giftWrap: options.giftWrap ? wrap : null });
+        return reply({ success: true, cartItems: options.empty ? [] : state.cartItems, giftWrap: state.giftWrap });
+      }
+      if (url.pathname === '/api/cart/add-giftwrap') {
+        if (state.giftWrapError) return route.fulfill({ status: 503, json: { success: false, message: 'Could not save the gift wrap.' } });
+        state.giftWrap = { ...wrap, message: body.message };
+        return reply({ success: true, giftWrap: state.giftWrap });
+      }
+      if (url.pathname === '/api/cart/remove-giftwrap') {
+        state.giftWrap = null;
+        return reply({ success: true });
       }
       if (url.pathname === '/api/cart/remove-coupons') {
         if (state.holdRemoval) await new Promise(resolve => { state.releaseRemoval = resolve; });
@@ -76,6 +86,58 @@ async function fixture(page, options = {}) {
 const summary = page => page.getByRole('complementary', { name: 'Order Summary' });
 const payment = page => page.getByRole('radio', { name: /UPI \/ Net Banking \/ Card/ });
 const cod = page => page.getByRole('radio', { name: /Cash on Delivery/ });
+
+for (const member of [false, true]) test(`gift-wrap message persists across checkout and cart reloads for ${member ? 'Luxe' : 'regular'} shoppers`, async ({ page }) => {
+  const state = await fixture(page, { member });
+  await page.getByRole('button', { name: 'Add Gift Wrap?', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose Gift Wrap' });
+  await dialog.getByRole('radio', { name: /Rose gift box/ }).check();
+  await dialog.getByLabel(/Gift Message/).fill('Happy birthday!\nWith love');
+  await dialog.getByRole('button', { name: 'Select Wrap' }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(state.calls.find(call => call.path === '/api/cart/add-giftwrap').body).toEqual({ giftWrapId: wrap._id, message: 'Happy birthday!\nWith love' });
+  await expect(summary(page).getByText('Gift Wrap:', { exact: true }).locator('../..')).toContainText(member ? 'Free' : '35.00');
+  await page.reload();
+  await expect(summary(page)).toContainText('Happy birthday!');
+  await page.goto(shop + '/cart');
+  await expect(page.getByRole('heading', { name: 'Rose gift box (Gift Wrap)', exact: true })).toBeVisible();
+  await expect(page.getByText('Happy birthday!\nWith love', { exact: true })).toBeVisible();
+  await page.goto(shop + '/checkout');
+  await page.getByRole('button', { name: 'Remove gift wrap', exact: true }).click();
+  await expect(summary(page)).not.toContainText('Happy birthday!');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Add Gift Wrap?', exact: true })).toBeVisible();
+  expect(state.giftWrap).toBeNull();
+  expect(state.errors).toEqual([]);
+});
+
+test('gift-wrap selection page saves its message for the cart and checkout', async ({ page }) => {
+  const state = await fixture(page);
+  await page.goto(shop + '/giftwrap');
+  await page.getByRole('button', { name: /Rose gift box/ }).click();
+  await page.getByLabel('Gift Message (Optional)', { exact: true }).fill('A little gift for you');
+  await page.getByRole('button', { name: 'Add to Cart', exact: true }).click();
+  await expect.poll(() => state.giftWrap?.message).toBe('A little gift for you');
+  await page.goto(shop + '/cart');
+  await expect(page.getByText('A little gift for you', { exact: true })).toBeVisible();
+  await page.goto(shop + '/checkout');
+  await expect(summary(page)).toContainText('A little gift for you');
+  expect(state.errors).toEqual([]);
+});
+
+test('a gift-wrap save failure keeps the message editable and leaves checkout unchanged', async ({ page }) => {
+  const state = await fixture(page);
+  state.giftWrapError = true;
+  await page.getByRole('button', { name: 'Add Gift Wrap?', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Choose Gift Wrap' });
+  await dialog.getByRole('radio', { name: /Rose gift box/ }).check();
+  await dialog.getByLabel(/Gift Message/).fill('Keep this message');
+  await dialog.getByRole('button', { name: 'Select Wrap' }).click();
+  await expect(dialog.getByRole('alert')).toContainText('Could not save');
+  await expect(dialog.getByLabel(/Gift Message/)).toHaveValue('Keep this message');
+  expect(state.giftWrap).toBeNull();
+  expect(state.errors).toEqual([]);
+});
 
 test('a product-page coupon is removed from the saved cart and a replacement is the only discount after refresh', async ({ page }) => {
   const state = await fixture(page, { offers: true });

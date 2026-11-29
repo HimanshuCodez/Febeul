@@ -315,6 +315,7 @@ const Cart = () => {
                   <div className="min-w-0 flex-1">
                     <p className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-rose-700">The finishing touch</p>
                     <h3 className="break-words font-sans text-sm font-semibold leading-5">{giftWrap.name} (Gift Wrap)</h3>
+                    {giftWrap.message && <p className="mt-2 whitespace-pre-wrap break-words text-sm text-stone-600">{giftWrap.message}</p>}
                     <p className="mt-2 text-sm font-medium">{giftWrapPrice === 0 ? 'Complimentary' : `₹${giftWrapPrice.toFixed(2)}`}</p>
                   </div>
                   <button

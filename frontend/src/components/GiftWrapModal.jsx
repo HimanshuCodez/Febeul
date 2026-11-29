@@ -12,6 +12,8 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
   const [giftWraps, setGiftWraps] = useState([]);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [selectError, setSelectError] = useState('');
   const { user } = useAuthStore();
   const isLuxeMember = user?.isLuxeMember || false;
   const giftWrapsLeft = user?.giftWrapsLeft || 0;
@@ -34,6 +36,8 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
         setLoading(true);
         setLoadError(false);
         setSelectedWrap(null);
+        setGiftMessage('');
+        setSelectError('');
         try {
           const response = await axios.get(`${backendUrl}/api/giftwrap/list`);
           if (response.data.success) {
@@ -62,27 +66,22 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
     return `₹${wrap.price}`;
   };
 
-  const getCalculatedPrice = (wrap) => {
-    if (isLuxeMember && giftWrapsLeft > 0) {
-      return 0;
-    }
-    return wrap.price;
-  };
-
   const handleSelect = async () => {
-    if (selectedWrap) {
-      const finalPrice = getCalculatedPrice(selectedWrap);
-      onSelect({ ...selectedWrap, price: finalPrice, message: giftMessage });
+    if (!selectedWrap || saving) return;
+    setSaving(true); setSelectError('');
+    try {
+      await onSelect({ ...selectedWrap, message: giftMessage });
       onClose();
-    }
+    } catch (error) { setSelectError(error.response?.data?.message || error.message || 'Could not save your gift wrap. Please try again.'); }
+    finally { setSaving(false); }
   };
 
   return (
-    <dialog ref={dialogRef} aria-labelledby="gift-wrap-title" onCancel={event => { event.preventDefault(); onClose(); }} className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none bg-transparent p-0 backdrop:bg-black/50 open:flex open:items-center open:justify-center">
+    <dialog ref={dialogRef} aria-labelledby="gift-wrap-title" onCancel={event => { event.preventDefault(); if (!saving) onClose(); }} className="fixed inset-0 m-0 h-full max-h-none w-full max-w-none border-0 bg-transparent p-0 backdrop:bg-black/50 open:flex open:items-center open:justify-center">
       <Motion.div
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
-        className="bg-white rounded-lg shadow-xl p-6 w-full max-w-2xl max-h-[90dvh] overflow-y-auto"
+        className="min-w-0 w-[calc(100%-2rem)] max-w-2xl max-h-[90dvh] overflow-y-auto rounded-lg bg-white p-4 shadow-xl sm:p-6"
       >
         <div className="flex justify-between items-center mb-4">
           <div>
@@ -95,7 +94,7 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
               </p>
             )}
           </div>
-          <button aria-label="Close gift wrap" onClick={onClose} className="text-gray-500 hover:text-gray-800">
+          <button aria-label="Close gift wrap" disabled={saving} onClick={onClose} className="shrink-0 text-gray-500 hover:text-gray-800">
             <FaTimes size={24} />
           </button>
         </div>
@@ -115,11 +114,11 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
                 role="radio"
                 aria-label={`${wrap.name} ${getDisplayedPrice(wrap)}`}
                 aria-checked={selectedWrap?._id === wrap._id}
-                tabIndex={0}
+                tabIndex={saving ? -1 : 0}
                 onKeyDown={event => {
-                  if (['Enter', ' '].includes(event.key)) { event.preventDefault(); setSelectedWrap(wrap); }
+                  if (!saving && ['Enter', ' '].includes(event.key)) { event.preventDefault(); setSelectedWrap(wrap); }
                 }}
-                onClick={() => setSelectedWrap(wrap)}
+                onClick={() => { if (!saving) setSelectedWrap(wrap); }}
                 className={`cursor-pointer rounded-lg overflow-hidden border-2 transition-all ${
                   selectedWrap?._id === wrap._id ? 'border-pink-500' : 'border-gray-200 hover:border-pink-300'
                 }`}
@@ -152,24 +151,27 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
             className="w-full p-2 border rounded-md focus:ring-pink-500 focus:border-pink-500"
             placeholder="Enter your personalized gift message here..."
             value={giftMessage}
+            disabled={saving}
             onChange={(e) => setGiftMessage(e.target.value)}
             maxLength={200}
           ></textarea>
           <p className="text-right text-xs text-gray-500">{giftMessage.length}/200</p>
         </div>
-        <div className="mt-6 flex justify-end gap-4">
+        <div className="mt-6 flex flex-wrap justify-end gap-3">
+            {selectError && <p role="alert" className="w-full break-words text-sm text-red-600">{selectError}</p>}
             <button
                 onClick={onClose}
+                disabled={saving}
                 className="px-6 py-2 rounded-lg text-gray-700 bg-gray-200 hover:bg-gray-300"
             >
                 No, thanks
             </button>
             <button
                 onClick={handleSelect}
-                disabled={!selectedWrap || loading || loadError}
+                disabled={!selectedWrap || loading || loadError || saving}
                 className="px-6 py-2 rounded-lg text-white bg-pink-500 hover:bg-pink-600 disabled:bg-gray-300"
             >
-                Select Wrap
+                {saving ? 'Saving…' : 'Select Wrap'}
             </button>
         </div>
       </Motion.div>

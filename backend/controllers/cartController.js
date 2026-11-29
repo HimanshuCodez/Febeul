@@ -1,5 +1,7 @@
 import userModel from "../models/userModel.js"
 import { applyItemCoupons } from '../utils/itemCoupons.js';
+import giftWrapModel from '../models/giftWrapModel.js';
+import { normalizeGiftMessage } from '../../shared/giftWrap.js';
 
 // add products to user cart
 const addToCart = async (req,res) => {
@@ -126,7 +128,13 @@ const removeFromCart = async (req, res) => {
 // add gift wrap to user cart
 const addGiftWrapToCart = async (req, res) => {
     try {
-        const { giftWrapId } = req.body;
+        const { giftWrapId, message } = req.body;
+        let giftMessage;
+        try { giftMessage = normalizeGiftMessage(message); }
+        catch (error) { return res.status(400).json({ success: false, message: error.message }); }
+        if (typeof giftWrapId !== 'string' || !/^[a-f\d]{24}$/i.test(giftWrapId)) return res.status(400).json({ success: false, message: 'Choose a valid gift wrap.' });
+        const wrap = await giftWrapModel.findById(giftWrapId).select('name image price');
+        if (!wrap) return res.status(400).json({ success: false, message: 'This gift wrap is no longer available.' });
         const user = await userModel.findById(req.userId);
 
         if (!user) {
@@ -134,8 +142,9 @@ const addGiftWrapToCart = async (req, res) => {
         }
 
         user.giftWrap = giftWrapId;
+        user.giftWrapMessage = giftMessage;
         await user.save();
-        res.json({ success: true, message: "Gift Wrap Added To Cart" });
+        res.json({ success: true, message: "Gift Wrap Added To Cart", giftWrap: { ...wrap.toObject(), message: giftMessage } });
     } catch (error) {
         console.log(error);
         res.json({ success: false, message: "Unable to complete request." });
@@ -152,6 +161,7 @@ const removeGiftWrapFromCart = async (req, res) => {
         }
 
         user.giftWrap = null;
+        user.giftWrapMessage = '';
         await user.save();
         res.json({ success: true, message: "Gift Wrap Removed From Cart" });
     } catch (error) {
@@ -165,7 +175,7 @@ const getUserCart = async (req,res) => {
     try {
         const user = await userModel.findById(req.userId).populate({
             path: 'cartData.product'
-        }).populate('giftWrap');
+        }).populate('giftWrap', 'name image price');
         
         if (!user) {
             return res.json({ success: false, message: "User not found" });
@@ -212,7 +222,8 @@ const getUserCart = async (req,res) => {
         }).filter(item => item !== null);
 
         await applyItemCoupons(cartItems, user, undefined, { strict: false });
-        res.json({ success: true, cartItems: cartItems, giftWrap: user.giftWrap });
+        const giftWrap = user.giftWrap ? { ...user.giftWrap.toObject(), message: user.giftWrapMessage || '' } : null;
+        res.json({ success: true, cartItems: cartItems, giftWrap });
 
     } catch (error) {
         console.log(error);

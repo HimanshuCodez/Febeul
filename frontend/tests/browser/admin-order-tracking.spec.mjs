@@ -38,6 +38,22 @@ async function setup(context, order, exchanges = []) {
 }
 const trackingRegion = page => page.getByRole('region', { name: 'Order tracking 12345678' });
 
+for (const free of [true, false]) test(`Orders shows the gift-wrap style, message and ${free ? 'Luxe benefit' : 'charged price'}`, async ({ context, page }) => {
+  const order = makeOrder({ isLuxeMemberAtTimeOfOrder: free, giftWrap: { name: 'Rose gift box', image: '/test-product.svg', price: free ? 0 : 35, isComplimentary: free, message: 'Happy birthday!\nWith love' } });
+  const state = await setup(context, order);
+  await page.goto(admin + '/orders');
+  await page.getByTitle('Expand details').click();
+  const gift = page.getByRole('region', { name: 'Gift wrap details' });
+  await expect(gift.getByRole('img', { name: 'Rose gift box' })).toBeVisible();
+  await expect(gift).toContainText('Happy birthday!');
+  await expect(gift).toContainText(free ? 'Free for Luxe member' : '₹35.00');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(gift).toBeVisible();
+  expect(await gift.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await gift.screenshot({ path: test.info().outputPath('order-gift-wrap.png') });
+  expect(state.errors).toEqual([]);
+});
+
 test('ExchangeDrawer approval updates an open Orders tab; courier refresh keeps its expanded timeline', async ({ context, page }) => {
   const order = makeOrder(), exchange = makeExchange(order);
   const state = await setup(context, order, [exchange]);

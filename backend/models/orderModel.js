@@ -179,10 +179,12 @@ const orderSchema = new mongoose.Schema({
         shipmentError: { type: String },
     },
     giftWrap: {
+        _id: { type: mongoose.Schema.Types.ObjectId, ref: 'giftWrap' },
         name: { type: String },
         image: { type: String },
         price: { type: Number, default: 0 },
-        message: { type: String }
+        message: { type: String, maxlength: 200 },
+        isComplimentary: { type: Boolean, default: false }
     },
     shiprocket: {
         ourOrderId: { type: String }, // Our internal order ID sent to Shiprocket

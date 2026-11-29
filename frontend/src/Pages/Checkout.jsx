@@ -148,6 +148,7 @@ export default function CheckoutPage() {
   const [showAddressForm, setShowAddressForm] = useState(false);
   const [razorpayKey, setRazorpayKey] = useState("");
   const [selectedGiftWrap, setSelectedGiftWrap] = useState(null);
+  const [giftWrapUpdating, setGiftWrapUpdating] = useState(false);
   const [isGiftWrapModalOpen, setIsGiftWrapModalOpen] = useState(false);
   const [couponUpdating, setCouponUpdating] = useState(false);
   const [autoCouponUpdating, setAutoCouponUpdating] = useState(false);
@@ -288,9 +289,7 @@ export default function CheckoutPage() {
           setCartLoadError(false);
           setCartItems(response.data.cartItems);
           useAuthStore.getState().setCartItems(response.data.cartItems);
-          if (response.data.giftWrap) {
-            setSelectedGiftWrap(response.data.giftWrap);
-          }
+          setSelectedGiftWrap(response.data.giftWrap || null);
         } else {
           throw new Error('Unable to load checkout.');
         }
@@ -552,10 +551,25 @@ export default function CheckoutPage() {
     }
   }, [selectedAddress]);
 
-  const handleSelectGiftWrap = (wrap) => {
-    setSelectedGiftWrap(wrap);
-    toast.success(`${wrap.name} gift wrap added!`);
+  const handleSelectGiftWrap = async (wrap) => {
+    setGiftWrapUpdating(true);
+    try {
+      const { data } = await axios.post(`${backendUrl}/api/cart/add-giftwrap`, { giftWrapId: wrap._id, message: wrap.message }, { headers: { token } });
+      if (!data.success || !data.giftWrap) throw new Error(data.message || 'Could not save your gift wrap.');
+      setSelectedGiftWrap(data.giftWrap);
+      toast.success(`${data.giftWrap.name} gift wrap added!`);
+    } finally { setGiftWrapUpdating(false); }
   }
+
+  const handleRemoveGiftWrap = async () => {
+    setGiftWrapUpdating(true);
+    try {
+      const { data } = await axios.post(`${backendUrl}/api/cart/remove-giftwrap`, {}, { headers: { token } });
+      if (!data.success) throw new Error(data.message || 'Could not remove gift wrap.');
+      setSelectedGiftWrap(null);
+    } catch (error) { toast.error(error.response?.data?.message || error.message); }
+    finally { setGiftWrapUpdating(false); }
+  };
 
   const handleCouponApply = (couponData) => {
     if (couponData && couponData.success && couponMatchesProductItems(couponData, cartItemsForCoupon)) {
@@ -639,7 +653,7 @@ export default function CheckoutPage() {
   }
 
   const handlePlaceOrder = async () => {
-    if (isPlacingOrder || couponBusy) return;
+    if (isPlacingOrder || giftWrapUpdating || couponBusy) return;
     if (!selectedAddr || !selectedPayment || cartItems.length === 0 || cartLoadError) {
       toast.error('Please confirm your delivery address and payment method.');
       return;
@@ -1432,12 +1446,12 @@ export default function CheckoutPage() {
                       <span>Gift Wrap:</span>
                       <p className="text-xs break-words">{selectedGiftWrap.name}</p>
                       {selectedGiftWrap.message && (
-                        <p className="text-xs italic text-gray-500 break-words">"{selectedGiftWrap.message}"</p>
+                        <p className="text-xs italic text-gray-500 whitespace-pre-wrap break-words">"{selectedGiftWrap.message}"</p>
                       )}
                     </div>
                     <div className='flex items-center gap-2 shrink-0'>
                     <span>{giftWrapPrice === 0 ? 'Free' : `₹${giftWrapPrice.toFixed(2)}`}</span>
-                    <button aria-label="Remove gift wrap" onClick={() => setSelectedGiftWrap(null)} className="text-red-500 hover:text-red-700 text-xs">
+                    <button aria-label="Remove gift wrap" disabled={giftWrapUpdating || isPlacingOrder} onClick={handleRemoveGiftWrap} className="text-red-500 hover:text-red-700 text-xs">
                         <FaTimes/>
                     </button>
                     </div>
@@ -1485,7 +1499,7 @@ export default function CheckoutPage() {
               {step === 3 && (
                 <Motion.button
                   onClick={handlePlaceOrder}
-                  disabled={isPlacingOrder || couponBusy || !selectedAddr || !selectedPayment || (selectedPayment === 'cod' && codBlockedForSelectedAddress) || !isAddressServiceable(selectedAddr) || total <= 0}
+                  disabled={isPlacingOrder || giftWrapUpdating || couponBusy || !selectedAddr || !selectedPayment || (selectedPayment === 'cod' && codBlockedForSelectedAddress) || !isAddressServiceable(selectedAddr) || total <= 0}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   whileHover={!isPlacingOrder && total > 0 ? { scale: 1.05 } : {}}

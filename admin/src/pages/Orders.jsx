@@ -9,8 +9,9 @@ import { CSVLink } from 'react-csv'
 import useSearchPrefill from '../search/useSearchPrefill'
 import { buildOrderAnalyticsExports, prepareOrderCsvRows } from '../utils/orderAnalyticsExports'
 import { isLuxeMembershipItem } from '../../../shared/orderItems.js';
+import { getOrderGiftWrap } from '../../../shared/giftWrap.js';
 import {
-  Package, User, Mail, Phone, MapPin, Truck, Calendar, DollarSign,
+  Package, Gift, User, Mail, Phone, MapPin, Truck, Calendar, DollarSign,
   CreditCard, Tag, BadgeCheck, AlertCircle, ChevronDown, ChevronUp,
   FileText, TrendingUp, Users, RefreshCcw, Search, ArrowUpDown, Map, Download, X
 } from 'lucide-react';
@@ -167,6 +168,19 @@ const Orders = ({ token }) => {
     );
   };
 
+  const giftWrapDetails = order => {
+    const wrap = getOrderGiftWrap(order);
+    if (!wrap) return null;
+    return <section aria-label="Gift wrap details" className="mt-4 rounded-xl border border-pink-100 bg-pink-50/50 p-3">
+      <h3 className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-pink-800"><Gift size={14} />Gift Wrap</h3>
+      <div className="flex items-start gap-3">
+        {wrap.image && <img src={wrap.image} alt={wrap.name} className="h-16 w-16 shrink-0 rounded-lg border border-pink-100 object-cover" />}
+        <div className="min-w-0"><p className="text-sm font-semibold text-theme-4f4059">{wrap.name}</p><p className="mt-1 text-xs font-medium text-pink-700">{wrap.priceLabel}</p></div>
+      </div>
+      {wrap.message && <div className="mt-3 border-t border-pink-100 pt-3"><p className="text-xs font-semibold text-theme-756480">Gift message</p><p className="mt-1 whitespace-pre-wrap break-words text-sm text-theme-4f4059">{wrap.message}</p></div>}
+    </section>;
+  };
+
   const orderDetailsPanel = (order) => (
     <div className='min-w-0 p-3 sm:p-5 border-t border-theme-eee9f0 bg-theme-faf8fb'>
       <OrderTrackingTimeline tracking={order.tracking} orderId={order.orderItemId || order._id} />
@@ -195,6 +209,7 @@ const Orders = ({ token }) => {
               </div>
             ))}
           </div>
+          {giftWrapDetails(order)}
         </div>
 
         {/* Customer Details */}

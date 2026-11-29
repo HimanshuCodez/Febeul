@@ -1,6 +1,7 @@
 import cmsModel from '../models/cmsModel.js';
 import { EMAIL_BRAND_TOKENS, EMAIL_PRODUCT_TOKENS, EMAIL_PRODUCT_LOOP } from '../../shared/emailTemplates.js';
-import { buildOrderTextTokens, buildProductEmailTokens, fillEmailTokens } from './emailTokens.js';
+import { buildOrderTextTokens, buildProductEmailTokens, fillEmailTokens, safeEmailUrl } from './emailTokens.js';
+import { getOrderGiftWrap } from '../../shared/giftWrap.js';
 
 export const ORDER_EMAIL_CMS_NAME = 'orderConfirmationEmail';
 
@@ -287,9 +288,9 @@ const RENDERERS = {
             + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;background-color:${color(b.bgColor, '#fafafa')};border-radius:16px;"><tr><td style="padding:24px;">`
             + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;">'
             + `<tr class="totals-row"><td style="${cell}">${esc(b.subtotalLabel)}</td><td align="right" style="${cell}">₹{{subtotal}}</td></tr>`
-            + '{{couponDiscountRow}}'
+            + '{{giftWrapRow}}{{couponDiscountRow}}'
             + `<tr class="totals-row"><td style="${cell}">${esc(b.shippingLabel)}</td><td align="right" style="${cell}">{{shipping}}</td></tr>`
-            + '{{codChargeRow}}{{giftWrapRow}}{{gstRows}}'
+            + '{{codChargeRow}}{{gstRows}}'
             + `<tr><td style="${grand}">${esc(b.totalLabel)}</td><td align="right" style="${grand}">₹{{totalAmount}}</td></tr>`
             + '</table></td></tr></table></td></tr>';
     },
@@ -467,7 +468,7 @@ export const buildOrderEmailTokens = (order) => {
     });
 
     const emailCodCharge = parseFloat(order.codCharge || 0);
-    const emailGiftWrapPrice = parseFloat((order.giftWrap && order.giftWrap.price) || 0);
+    const giftWrap = getOrderGiftWrap(order);
 
     // Recorded tax is shared with the scalar {{taxAmount}} tag.
     const totalTaxAmount = Number(textTokens.taxAmount);
@@ -501,7 +502,15 @@ export const buildOrderEmailTokens = (order) => {
     }
 
     const codChargeRow = emailCodCharge > 0 ? taxRow('COD Charges', emailCodCharge) : '';
-    const giftWrapRow = emailGiftWrapPrice > 0 ? taxRow(`Gift Wrap (${esc(order.giftWrap.name)})`, emailGiftWrapPrice) : '';
+    const giftImage = giftWrap ? safeEmailUrl(giftWrap.image) : '';
+    const giftWrapRow = giftWrap ? `<tr class="totals-row">
+        <td style="padding:10px 0;font-size:14px;color:#666666;vertical-align:top;">
+            <strong>Gift Wrap (${esc(giftWrap.name)})</strong>
+            ${giftImage ? `<img src="${esc(giftImage)}" alt="${esc(giftWrap.name)}" width="56" style="display:block;margin-top:8px;border-radius:6px;">` : ''}
+            ${giftWrap.message ? `<div style="margin-top:8px;font-size:12px;line-height:1.6;overflow-wrap:anywhere;"><strong>Gift message:</strong><br>${esc(giftWrap.message).replace(/\n/g, '<br>')}</div>` : ''}
+        </td>
+        <td align="right" style="padding:10px 0;font-size:14px;color:#666666;vertical-align:top;">${esc(giftWrap.priceLabel)}</td>
+    </tr>` : '';
 
     const luxeMemberBadge = (order.isLuxeMemberAtTimeOfOrder || order.userId?.isLuxeMember)
         ? '<span class="luxe-member-badge">✨ Luxe Member</span>'
