@@ -151,6 +151,50 @@
 @keyframes luxe-twinkle { 0%, 100% { opacity: 0.25; transform: scale(0.75) rotate(0); } 50% { opacity: 1; transform: scale(1.15) rotate(15deg); } }
 @keyframes luxe-shine { 0%, 25% { left: -65%; } 65%, 100% { left: 145%; } }
 
+/* Shared by the storefront popup and its admin preview. */
+.luxe-welcome,
+.luxe-welcome button,
+.luxe-welcome a { font-family: var(--popup-body-font); }
+.luxe-welcome { background: var(--popup-backgroundColor); }
+.luxe-welcome button:focus-visible,
+.luxe-welcome a:focus-visible { outline-color: var(--popup-accentColor); }
+.luxe-welcome .luxe-close { color: var(--popup-headingColor); }
+.luxe-welcome .luxe-hero { background: radial-gradient(ellipse at 70% 35%, #ffffff55, transparent 60%), linear-gradient(125deg, var(--popup-heroColor), var(--popup-heroAccentColor) 55%, var(--popup-heroColor)); }
+.luxe-welcome .luxe-hero::after { background: linear-gradient(90deg, var(--popup-heroColor) 35%, color-mix(in srgb, var(--popup-heroColor) 90%, transparent) 44%, transparent 75%); }
+.luxe-welcome .luxe-wordmark,
+.luxe-welcome .luxe-hero-caption { color: var(--popup-heroMobileTextColor); }
+.luxe-welcome .luxe-hero-caption p,
+.luxe-welcome .luxe-title { font-family: var(--popup-heading-font); }
+.luxe-welcome .luxe-hero-caption em { color: var(--popup-accentColor); }
+.luxe-welcome .luxe-details { scrollbar-color: var(--popup-borderColor) transparent; background: radial-gradient(ellipse at top right, color-mix(in srgb, var(--popup-heroColor) 25%, transparent), transparent 70%); }
+.luxe-welcome .luxe-invitation,
+.luxe-welcome .luxe-title em,
+.luxe-welcome .luxe-signin { color: var(--popup-accentColor); }
+.luxe-welcome .luxe-title { color: var(--popup-headingColor); font-size: clamp(calc(var(--popup-headingSize) * 0.64), 7vw, calc(var(--popup-headingSize) * 0.76)); overflow-wrap: anywhere; }
+.luxe-welcome .luxe-description { color: var(--popup-textColor); font-size: var(--popup-bodySize); overflow-wrap: anywhere; white-space: pre-line; }
+.luxe-welcome .luxe-divider { background: var(--popup-borderColor); }
+.luxe-welcome .luxe-benefits-heading,
+.luxe-welcome .luxe-dismiss,
+.luxe-welcome .luxe-footer { color: var(--popup-mutedColor); overflow-wrap: anywhere; }
+.luxe-welcome .luxe-perk { border-color: var(--popup-borderColor); background: linear-gradient(135deg, color-mix(in srgb, var(--popup-cardColor) 55%, white), var(--popup-cardColor)); }
+.luxe-welcome .luxe-perk:hover { border-color: var(--popup-accentColor); }
+.luxe-welcome .luxe-perk-title { color: var(--popup-headingColor); font-size: calc(var(--popup-bodySize) - 1px); overflow-wrap: anywhere; }
+.luxe-welcome .luxe-perk-description { color: var(--popup-textColor); font-size: calc(var(--popup-bodySize) - 2px); overflow-wrap: anywhere; }
+.luxe-welcome .luxe-actions { border-color: var(--popup-borderColor); background: var(--popup-backgroundColor); }
+.luxe-welcome .luxe-join { padding: 12px; border-color: var(--popup-buttonColor); background-color: var(--popup-buttonColor); background-image: linear-gradient(115deg, transparent, #ffffff16 45%, #00000009); color: var(--popup-buttonTextColor); font-size: var(--popup-buttonSize); }
+.luxe-welcome .luxe-join > span { min-width: 0; overflow-wrap: anywhere; }
+.luxe-welcome .luxe-join > svg { flex-shrink: 0; }
+.luxe-welcome .luxe-wordmark,
+.luxe-welcome .luxe-hero-caption { max-width: calc(100% - 44px); overflow-wrap: anywhere; }
+@media (min-width: 768px) {
+  .luxe-welcome .luxe-title { font-size: var(--popup-headingSize); }
+  .luxe-welcome .luxe-wordmark,
+  .luxe-welcome .luxe-hero-caption,
+  .luxe-welcome .luxe-hero-caption > span { color: var(--popup-heroTextColor); }
+  .luxe-welcome .luxe-hero-caption em { color: color-mix(in srgb, var(--popup-heroTextColor) 70%, var(--popup-heroAccentColor)); }
+  .luxe-welcome .luxe-hero::after { background: linear-gradient(180deg, #00000044, transparent 28%, #00000008 50%, #000000bb 100%); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .luxe-welcome *, .luxe-welcome *::after { animation: none !important; transition: none !important; }
 }

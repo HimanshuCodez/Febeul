@@ -16,6 +16,7 @@ export const searchPages = [
   ['Email Templates', '/email-templates', '/email-templates', 'Marketing & Content', 'email settings notifications welcome signup registration verification login otp password reset order confirmation shipped delivered cancelled return refund completed support ticket received luxe membership activated expired'],
   ['Content (CMS)', '/cms', '/cms', 'Marketing & Content', 'settings website text swiping messages promo banner info bar shipping scan shop staff details'],
   ['Luxe Page', '/luxe-page', '/cms', 'Marketing & Content', 'settings membership benefits images text'],
+  ['Luxe Popup', '/luxe-popup', '/cms', 'Marketing & Content', 'home welcome VIP era membership popup modal fonts gifs colours colors benefits timing images text'],
   ['Home Gift Offer', '/home-gift-offer', '/cms', 'Marketing & Content', 'settings home welcome coupon popup gift badge colors promotion'],
   ['Hero Images', '/images', '/images', 'Marketing & Content', 'settings home banner carousel photos slider timing speed slide interval seconds'],
   ['Policies', '/policy-update', '/policy-update', 'Marketing & Content', 'settings privacy terms conditions refund shipping policy'],

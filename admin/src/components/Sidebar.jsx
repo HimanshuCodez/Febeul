@@ -52,6 +52,7 @@ const NAV_SECTIONS = [
       { to: '/email-templates', icon: MailCheck, label: 'Email Templates', permission: '/email-templates' },
       { to: '/cms', icon: FileText, label: 'Content (CMS)', permission: '/cms' },
       { to: '/luxe-page', icon: Crown, label: 'Luxe Page', permission: '/cms' },
+      { to: '/luxe-popup', icon: Crown, label: 'Luxe Popup', permission: '/cms' },
       { to: '/home-gift-offer', icon: Gift, label: 'Home Gift Offer', permission: '/cms' },
       { to: '/images', icon: Image, label: 'Hero Images', permission: '/images' },
       { to: '/policy-update', icon: ShieldCheck, label: 'Policies', permission: '/policy-update' },

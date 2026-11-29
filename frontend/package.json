@@ -7,6 +7,7 @@
     "test:product-coupons": "playwright test --config playwright.product-coupons.config.mjs",
     "test:profile": "playwright test --config playwright.profile.config.mjs",
     "test:gift-offer": "playwright test --config playwright.gift-offer.config.mjs",
+    "test:luxe-popup": "playwright test --config playwright.luxe-popup.config.mjs",
     "test:analytics": "node --test tests/analytics-client.test.mjs",
     "test:analytics:browser": "playwright test --config playwright.analytics.config.mjs",
     "dev": "vite",

@@ -5,6 +5,7 @@ import { invalidateReturnSettingsCache } from '../utils/returnStatus.js';
 import { DEFAULT_SOCIAL_SETTINGS, validateSocialSettings } from '../utils/socialSettings.js';
 import { DEFAULT_LUXE_PAGE_CONTENT, validateLuxePageContent } from '../utils/luxePageContent.js';
 import { getPublicGiftOffer, validateGiftOfferForSave } from '../utils/homeGiftOffer.js';
+import { DEFAULT_LUXE_POPUP, resolveLuxePopup, validateLuxePopup } from '../../shared/luxePopup.js';
 
 // @desc    Get CMS content by name
 // @route   GET /api/cms/:name
@@ -16,6 +17,10 @@ const getCmsContent = async (req, res) => {
         if (req.params.name === 'homeGiftOffer') {
             res.set('Cache-Control', 'no-store');
             return res.json({ success: true, content: await getPublicGiftOffer(content?.content) });
+        }
+        if (req.params.name === 'luxePopup') {
+            res.set('Cache-Control', 'no-store');
+            return res.json({ success: true, content: content ? resolveLuxePopup(content.content) : DEFAULT_LUXE_POPUP });
         }
         if (content) {
             res.json({ success: true, content: content.content });
@@ -40,6 +45,10 @@ const updateCmsContent = async (req, res) => {
         if (typeof name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(name)) return res.status(400).json({ success: false, message: 'Invalid content name.' });
         if (isEmailTemplateCmsName(name)) return res.status(403).json({ success: false, message: 'Use the email template endpoint.' });
         let savedContent = content;
+        if (name === 'luxePopup') {
+            try { savedContent = validateLuxePopup(content); }
+            catch (error) { return res.status(400).json({ success: false, message: error.message }); }
+        }
         if (name === 'homeGiftOffer') {
             try {
                 savedContent = await validateGiftOfferForSave(content);

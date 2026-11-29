@@ -15,6 +15,8 @@ import { Link, useNavigate } from "react-router-dom";
 import useAuthStore from "../store/authStore";
 import MembershipWelcome from "./MembershipWelcome";
 import { analytics } from '../analytics/runtime';
+import axios from 'axios';
+import { DEFAULT_LUXE_POPUP, resolveLuxePopup } from '../../../shared/luxePopup.js';
 
 const benefits = [
   { name: "Priority Delivery", desc: "Shipped on the fast track", icon: Zap, color: "from-amber-400 to-orange-500" },
@@ -29,6 +31,8 @@ const FebeulMembershipWidget = ({ autoOpenDelay = null, centered = false, autoOp
   const navigate = useNavigate();
   const { user, isAuthenticated, siteSettings } = useAuthStore();
   const [open, setOpen] = useState(false);
+  const [popup, setPopup] = useState(DEFAULT_LUXE_POPUP);
+  const [popupLoaded, setPopupLoaded] = useState(false);
   const dialogRef = useRef(null);
   const timerRef = useRef(null);
   const hasOpenedRef = useRef(false);
@@ -42,15 +46,25 @@ const FebeulMembershipWidget = ({ autoOpenDelay = null, centered = false, autoOp
   const membershipPrice = siteSettings?.membershipPrice ?? 129;
 
   useEffect(() => {
+    if (!centered) return;
+    const controller = new AbortController();
+    axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/luxePopup`, { signal: controller.signal, timeout: 8000 })
+      .then(({ data }) => { if (data.success) setPopup(resolveLuxePopup(data.content)); })
+      .catch(() => { /* Keep the existing popup available during a CMS outage. */ })
+      .finally(() => { if (!controller.signal.aborted) setPopupLoaded(true); });
+    return () => controller.abort();
+  }, [centered]);
+
+  useEffect(() => {
     // Let the bottom consent bar be usable before opening a promotional modal.
-    if (autoOpenDelay === null || autoOpenPaused || waitingForConsent || hasOpenedRef.current) return;
+    if (autoOpenDelay === null || autoOpenPaused || waitingForConsent || hasOpenedRef.current || (centered && (!popupLoaded || !popup.enabled || !popup.autoOpen))) return;
 
     timerRef.current = window.setTimeout(() => {
       hasOpenedRef.current = true;
       setOpen(true);
-    }, autoOpenDelay);
+    }, centered ? popup.autoOpenDelaySeconds * 1000 : autoOpenDelay);
     return () => window.clearTimeout(timerRef.current);
-  }, [autoOpenDelay, autoOpenPaused, waitingForConsent]);
+  }, [autoOpenDelay, autoOpenPaused, waitingForConsent, centered, popupLoaded, popup.enabled, popup.autoOpen, popup.autoOpenDelaySeconds]);
 
   useEffect(() => {
     if (!open) return;
@@ -64,6 +78,8 @@ const FebeulMembershipWidget = ({ autoOpenDelay = null, centered = false, autoOp
       document.body.style.overflow = previousOverflow;
     };
   }, [open]);
+
+  if (centered && (!popupLoaded || !popup.enabled)) return null;
 
   return (
     <>
@@ -126,7 +142,7 @@ const FebeulMembershipWidget = ({ autoOpenDelay = null, centered = false, autoOp
               {centered ? (
                 <MembershipWelcome
                   titleId={titleId}
-                  benefits={benefits}
+                  content={popup}
                   user={user}
                   isLuxeMember={isLuxeMember}
                   isAuthenticated={isAuthenticated}
