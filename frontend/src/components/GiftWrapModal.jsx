@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { motion as Motion } from 'framer-motion';
 import axios from 'axios';
 import { FaTimes, FaCheck } from 'react-icons/fa';
+import { MAX_GIFT_MESSAGE_LENGTH } from '../../../shared/giftWrap.js';
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
 const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
@@ -152,10 +153,10 @@ const GiftWrapModal = ({ isOpen, onClose, onSelect }) => {
             placeholder="Enter your personalized gift message here..."
             value={giftMessage}
             disabled={saving}
-            onChange={(e) => setGiftMessage(e.target.value)}
-            maxLength={200}
+            onChange={(e) => setGiftMessage(e.target.value.slice(0, MAX_GIFT_MESSAGE_LENGTH))}
+            maxLength={MAX_GIFT_MESSAGE_LENGTH}
           ></textarea>
-          <p className="text-right text-xs text-gray-500">{giftMessage.length}/200</p>
+          <p className="text-right text-xs text-gray-500">{giftMessage.length}/{MAX_GIFT_MESSAGE_LENGTH}</p>
         </div>
         <div className="mt-6 flex flex-wrap justify-end gap-3">
             {selectError && <p role="alert" className="w-full break-words text-sm text-red-600">{selectError}</p>}

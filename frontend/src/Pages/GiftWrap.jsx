@@ -225,7 +225,8 @@ export default function GiftWrapPage() {
                 {selectedWrap && (
                   <>
                     <label htmlFor="gift-wrap-message" className="mb-2 block text-sm font-medium text-gray-700">Gift Message (Optional)</label>
-                    <textarea id="gift-wrap-message" rows={3} value={giftMessage} disabled={saving} maxLength={MAX_GIFT_MESSAGE_LENGTH} onChange={event => setGiftMessage(event.target.value)} className="mb-1 w-full rounded-lg border border-gray-200 p-3 text-sm focus:border-pink-400 focus:outline-none" placeholder="Add a personal message to your gift" />
+                    <textarea id="gift-wrap-message" aria-describedby="gift-wrap-message-limit" rows={3} value={giftMessage} disabled={saving} maxLength={MAX_GIFT_MESSAGE_LENGTH} onChange={event => setGiftMessage(event.target.value.slice(0, MAX_GIFT_MESSAGE_LENGTH))} className="mb-1 w-full rounded-lg border border-gray-200 p-3 text-sm focus:border-pink-400 focus:outline-none" placeholder="Add a personal message to your gift" />
+                    <p id="gift-wrap-message-limit" className="mb-1 text-xs text-gray-500">Maximum {MAX_GIFT_MESSAGE_LENGTH} characters.</p>
                     <p className="mb-4 text-right text-xs text-gray-500">{giftMessage.length}/{MAX_GIFT_MESSAGE_LENGTH}</p>
                     <div className="mb-6">
                       <div className="flex justify-between items-center">

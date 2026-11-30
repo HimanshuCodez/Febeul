@@ -94,6 +94,7 @@ const CancellationModal = ({ order, token, onClose, onCancelled }) => {
       );
 
       if (response.data.success) {
+        await useAuthStore.getState().getProfile();
         toast.success(response.data.message || "Order cancelled successfully");
         onCancelled();
       } else {

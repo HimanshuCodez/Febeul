@@ -115,7 +115,12 @@ test('gift-wrap selection page saves its message for the cart and checkout', asy
   const state = await fixture(page);
   await page.goto(shop + '/giftwrap');
   await page.getByRole('button', { name: /Rose gift box/ }).click();
-  await page.getByLabel('Gift Message (Optional)', { exact: true }).fill('A little gift for you');
+  const message = page.getByLabel('Gift Message (Optional)', { exact: true });
+  await expect(message).toHaveAttribute('maxlength', '200');
+  await message.fill('x'.repeat(230));
+  await expect(message).toHaveValue('x'.repeat(200));
+  await expect(page.getByText('200/200', { exact: true })).toBeVisible();
+  await message.fill('A little gift for you');
   await page.getByRole('button', { name: 'Add to Cart', exact: true }).click();
   await expect.poll(() => state.giftWrap?.message).toBe('A little gift for you');
   await page.goto(shop + '/cart');

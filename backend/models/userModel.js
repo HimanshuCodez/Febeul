@@ -9,6 +9,7 @@ const userSchema = new mongoose.Schema({
     isLuxeMember: { type: Boolean, default: false },
     luxeMembershipExpires: { type: Date, default: null },
     giftWrapsLeft: { type: Number, default: 0 },
+    restoredGiftWrapOrders: [{ type: mongoose.Schema.Types.ObjectId, ref: 'order' }],
     otp: { type: String },
     otp_expiry: { type: Date },
     otpPurpose: String,
@@ -68,7 +69,7 @@ const userSchema = new mongoose.Schema({
 }, { minimize: false, timestamps: true })
 
 userSchema.set('toJSON', { transform(_doc, result) {
-    for (const key of ['password', 'otp', 'otp_expiry', 'otpPurpose', 'otpAttempts', 'registrationNonce', 'registrationExpires', 'tokenVersion']) delete result[key];
+    for (const key of ['password', 'otp', 'otp_expiry', 'otpPurpose', 'otpAttempts', 'registrationNonce', 'registrationExpires', 'tokenVersion', 'restoredGiftWrapOrders']) delete result[key];
     return result;
 } });
 

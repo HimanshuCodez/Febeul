@@ -19,8 +19,8 @@ const cancelled = (order, status = 'processing') => Object.assign(order, {
     returnTracking: { history: [event('ORDER_CANCELLED', 'Item unavailable')] } },
 });
 
-async function mockApp(context, orders) {
-  const state = { orders, calls: [], errors: [], delay: 0, reject: false };
+async function mockApp(context, orders, userOverrides = {}) {
+  const state = { orders, calls: [], errors: [], delay: 0, reject: false, user: { ...buyer, ...userOverrides } };
   context.on('page', page => page.on('pageerror', error => state.errors.push(error.message)));
   await context.addInitScript(() => {
     if (!['http://127.0.0.1:5177', 'http://127.0.0.1:5178'].includes(window.location.origin)) return;
@@ -33,8 +33,9 @@ async function mockApp(context, orders) {
       let body; try { body = request.postDataJSON(); } catch { /* GET */ }
       state.calls.push({ path: url.pathname, body });
       let result = { success: true, content: null, data: {}, products: [], wishlist: [], cartItems: [], tickets: [], coupons: [], giftWraps: [], reviews: [], policies: [], messages: [] };
-      if (url.pathname === '/api/user/profile') result.user = buyer;
+      if (url.pathname === '/api/user/profile') result.user = state.user;
       if (url.pathname === '/api/analytics/config') result.enabled = false;
+      if (url.pathname === '/api/giftwrap/list') result.data = [];
       if (['/api/order/list', '/api/refund/list', '/api/order/userorders'].includes(url.pathname)) result.orders = orders;
       if (/^\/api\/order\/[a-f0-9]{24}$/.test(url.pathname)) result.order = orders.find(order => url.pathname.endsWith(order._id));
       if (url.pathname === '/api/order/admin-cancel') {
@@ -42,6 +43,12 @@ async function mockApp(context, orders) {
         if (state.reject) return route.fulfill({ status: 409, json: { success: false, message: 'Order already dispatched. Refresh the order.' } });
         const order = orders.find(order => order._id === body.orderId);
         cancelled(order); order.cancellation.reason = body.reason; order.refundDetails.reason = body.reason;
+        result = { success: true, refundStatus: order.refundDetails.status, message: 'Order cancelled.' };
+      }
+      if (url.pathname === '/api/order/cancel') {
+        const order = orders.find(order => order._id === body.orderId);
+        if (order.giftWrap?.isComplimentary && (order.payment || order.paymentMethod === 'COD')) state.user.giftWrapsLeft++;
+        cancelled(order); order.cancellation.requestedBy = 'customer';
         result = { success: true, refundStatus: order.refundDetails.status, message: 'Order cancelled.' };
       }
       if (url.pathname === '/api/refund/cancellation/retry') {
@@ -57,6 +64,24 @@ async function mockApp(context, orders) {
   });
   return state;
 }
+
+for (const view of ['myorders', 'order-detail']) test(`Luxe gift-wrap count refreshes after cancelling from ${view}`, async ({ context, page }) => {
+  const order = makeOrder('11', { paymentMethod: 'COD', payment: false, isLuxeMemberAtTimeOfOrder: true, giftWrap: { name: 'Rose gift box', price: 0, isComplimentary: true } });
+  const state = await mockApp(context, [order], { isLuxeMember: true, giftWrapsLeft: 4 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto(shop + (view === 'myorders' ? '/myorders' : '/order-detail/' + order._id));
+  const cancel = page.getByRole('button', { name: view === 'myorders' ? 'Cancel' : 'Cancel Order', exact: true });
+  await expect(cancel).toBeVisible();
+  const profileReads = state.calls.filter(call => call.path === '/api/user/profile').length;
+  await cancel.click();
+  await page.getByLabel(view === 'myorders' ? 'Reason' : 'Reason for cancellation', { exact: true }).selectOption('Changed my mind');
+  await page.getByRole('button', { name: view === 'myorders' ? 'Confirm Cancel' : 'Confirm Cancellation', exact: true }).click();
+  await expect.poll(() => state.calls.filter(call => call.path === '/api/user/profile').length).toBeGreaterThan(profileReads);
+  // Navigate within the mounted app; a reload would hide a stale auth-store balance.
+  await page.evaluate(() => { history.pushState({}, '', '/giftwrap'); window.dispatchEvent(new PopStateEvent('popstate')); });
+  await expect(page.getByText('You have 5 out of 15 free gift wraps left this month.', { exact: true })).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
 
 test('prepaid confirmation is dismissible, prevents duplicate clicks, and updates the customer and refund history', async ({ context, page }) => {
   const order = makeOrder('11'); const state = await mockApp(context, [order]);

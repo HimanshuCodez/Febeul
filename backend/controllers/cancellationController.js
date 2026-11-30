@@ -4,6 +4,7 @@ import productModel from '../models/productModel.js';
 import { cancelShiprocketOrder } from '../utils/shiprocket.js';
 import { runCancellationRefund } from '../utils/cancellationRefunds.js';
 import { sendOrderStatusEmail } from '../utils/orderNotifications.js';
+import { restoreCancelledGiftWrap, usedComplimentaryGiftWrap } from '../utils/cancelledGiftWraps.js';
 
 const openStatuses = ['Order Placed', 'Processing', 'Confirmed'];
 const unshippedStatuses = ['NEW', 'UNKNOWN'];
@@ -40,13 +41,14 @@ const cancel = async (req, res, admin) => {
             'shiprocket.awb': { $in: [null, ''] }, 'refundDetails.status': { $in: [null, 'none'] },
         }, { $set: {
             isCancelled: true, orderStatus: 'Cancelled', shiprocketStatus: 'CANCELLED',
-            cancellation: { requestedBy: admin ? 'admin' : 'customer', requestedByName: by, requestedAt: now, reason: note },
+            cancellation: { requestedBy: admin ? 'admin' : 'customer', requestedByName: by, requestedAt: now, reason: note, giftWrapRestorePending: usedComplimentaryGiftWrap(order) },
             'refundDetails.requestType': 'cancellation', 'refundDetails.status': paid ? 'pending' : 'none',
             'refundDetails.amount': paid ? order.orderTotal : 0, 'refundDetails.reason': note, 'refundDetails.requestedAt': now,
             'refundDetails.autoProcess': prepaid, 'refundDetails.nextRetryAt': prepaid ? now : null,
             'refundDetails.lastError': paid && !prepaid ? 'Collected COD payment requires a manual payout.' : '',
         }, $push: { 'refundDetails.returnTracking.history': history('ORDER_CANCELLED', `${note}. ${paid ? `Refund due: INR ${order.orderTotal.toFixed(2)}.` : 'No payment collected; no refund due.'}`, by) } }, { new: true });
         if (!claimed) return res.status(409).json({ success: false, message: 'Order changed or cancellation is already in progress. Refresh the order.' });
+        await restoreCancelledGiftWrap(claimed);
 
         // Only the winning cancellation restores stock. Increment rather than
         // overwriting another purchase/cancellation affecting the same product.

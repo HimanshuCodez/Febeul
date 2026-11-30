@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import orderModel from '../models/orderModel.js';
 import { sendRefundCompletedEmail } from './orderNotifications.js';
 import { processPrepaidRefund, processStripeRefund, fetchGatewayRefund, refundErrorMessage } from './paymentRefunds.js';
+import { restorePendingCancelledGiftWraps } from './cancelledGiftWraps.js';
 
 const MINUTE = 60 * 1000;
 const history = (status, note, by) => ({ status, note, by, date: new Date() });
@@ -70,6 +71,7 @@ export async function runCancellationRefund(orderId, { force = false, reconcileC
 }
 
 export async function processDueCancellationRefunds() {
+    await restorePendingCancelledGiftWraps();
     const now = new Date();
     const due = await orderModel.find({
         isCancelled: true, payment: true, 'refundDetails.requestType': 'cancellation',
