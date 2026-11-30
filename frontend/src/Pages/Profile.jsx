@@ -13,6 +13,7 @@ import CouponShows from "../components/CouponShows";
 import ScrollToTop from "../components/ScrollToTop";
 import BankAccountFields from "../components/BankAccountFields";
 import useBankAccountForm from "../hooks/useBankAccountForm";
+import SavedUpiDetails from '../components/SavedUpiDetails';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -28,7 +29,7 @@ const accountItems = [
   { id: 'luxeMembership', icon: Crown, label: 'Luxe Membership', description: 'View your membership and benefits' },
   { id: 'offers', icon: Ticket, label: 'Coupons & Offers', description: 'Explore offers available to you' },
   { id: 'addresses', icon: MapPin, label: 'Manage Addresses', description: 'Add or update your delivery addresses' },
-  { id: 'bankAccount', icon: Landmark, label: 'Bank Account', description: 'Manage your account for refunds' },
+  { id: 'bankAccount', icon: Landmark, label: 'Bank Account', description: 'Bank and UPI details for refunds' },
   { id: 'tickets', icon: HelpCircle, label: 'My Tickets', description: 'Get help and check support replies' },
 ];
 
@@ -69,6 +70,7 @@ export default function Profile() {
     // A profile refresh replaces user in the store. Depending on that object here
     // would start another refresh on every response while Addresses is selected.
     if (isAuthenticated && token && activeTab === 'addresses') fetchAddresses();
+    if (isAuthenticated && token && activeTab === 'bankAccount') useAuthStore.getState().getProfile();
   }, [activeTab, isAuthenticated, token, fetchAddresses]);
 
   const handleLogout = () => {
@@ -250,7 +252,7 @@ const ManageBankAccount = ({ user, cardStyles }) => {
 
   return (
     <div className={cardStyles}>
-      <SectionHeading title="Bank Account" description="Manage the bank account saved for refunds and payouts.">
+      <SectionHeading title="Bank Account" description="Your saved bank account and UPI ID are available when requesting refunds.">
         {!savedAccount && !showForm && <button type="button" onClick={() => setShowForm(true)} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-pink-200 bg-pink-50 px-4 py-2.5 text-xs font-semibold text-pink-700 transition-colors hover:bg-pink-100"><Plus size={15} aria-hidden="true" />Add Bank Account</button>}
       </SectionHeading>
       <p className="mb-5 rounded-xl border border-slate-100 bg-slate-50 px-4 py-3 text-xs leading-relaxed text-slate-500">You can save one bank account at a time. To use a different account, remove the existing one first.</p>
@@ -313,7 +315,7 @@ const ManageBankAccount = ({ user, cardStyles }) => {
         </div>
       ) : showForm ? (
         <form onSubmit={handleSubmit} className="space-y-5 [&_input]:min-h-11 [&_input]:rounded-xl [&_input]:outline-none [&_input]:focus:ring-2 [&_input]:focus:ring-pink-100">
-          <BankAccountFields form={form} errors={errors} onChange={handleChange} />
+          <BankAccountFields searchableBank form={form} errors={errors} onChange={handleChange} />
           <div className="flex flex-col sm:flex-row justify-end gap-3 pt-2">
             <button
               type="button"
@@ -339,6 +341,7 @@ const ManageBankAccount = ({ user, cardStyles }) => {
           <p className="mt-2 text-sm text-slate-500">Add an account for refunds and payouts.</p>
         </div>
       )}
+      <SavedUpiDetails />
     </div>
   );
 };

@@ -4,6 +4,7 @@ import axios from 'axios';
 const useAuthStore = create((set, get) => ({
   token: localStorage.getItem('token') || null,
   user: null,
+  payoutDetailsVersion: 0,
   loading: false,
   error: null,
   isAuthenticated: !!localStorage.getItem('token'),
@@ -208,15 +209,35 @@ const useAuthStore = create((set, get) => ({
 
   setCartCount: (count) => set({ cartCount: count }),
 
-  getProfile: async () => {
+  savePayoutDetails: async details => {
     const token = get().token;
+    const { data } = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/user/payout-details/save`, details, { headers: { token } });
+    if (!data.success || !data.payoutDetails) throw new Error(data.message || 'Could not confirm your saved refund details. Please refresh and try again.');
+    set(current => current.token === token && current.user ? { user: { ...current.user, ...data.payoutDetails }, payoutDetailsVersion: current.payoutDetailsVersion + 1 } : {});
+    return data;
+  },
+
+  removePayoutDetails: async type => {
+    const token = get().token;
+    const { data } = await axios.post(`${import.meta.env.VITE_BACKEND_URL}/api/user/payout-details/remove`, { type }, { headers: { token } });
+    if (!data.success || !data.payoutDetails) throw new Error(data.message || 'Could not confirm your saved refund details. Please refresh and try again.');
+    set(current => current.token === token && current.user ? { user: { ...current.user, ...data.payoutDetails }, payoutDetailsVersion: current.payoutDetailsVersion + 1 } : {});
+    return data;
+  },
+
+  getProfile: async () => {
+    const { token, payoutDetailsVersion } = get();
     if (!token) return;
     try {
       const response = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/user/profile`, {
         headers: { token }
       });
+      if (get().token !== token) return;
       if (response.data.success) {
-        set({ user: response.data.user });
+        // A profile refresh started before a save must not undo the saved recipient.
+        set(current => ({ user: current.payoutDetailsVersion === payoutDetailsVersion || !current.user
+          ? response.data.user
+          : { ...response.data.user, bankAccount: current.user.bankAccount, upiDetails: current.user.upiDetails } }));
         get().fetchWishlistCount();
         get().fetchCartCount();
         get().fetchUnreadTicketsCount();
@@ -225,7 +246,7 @@ const useAuthStore = create((set, get) => ({
       }
     } catch (error) {
       console.error("Failed to fetch profile", error);
-      get().logout();
+      if (get().token === token) get().logout();
     }
   },
 

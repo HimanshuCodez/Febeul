@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import useAuthStore from '../store/authStore';
 import BankAccountFields from './BankAccountFields';
 import useBankAccountForm from '../hooks/useBankAccountForm';
+import { isValidUpiId } from '../../../shared/refundPayoutDetails.js';
 import './OrderAftercare.css';
 
 const options = [
@@ -21,6 +22,7 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
   const errorRef = useRef(null);
   const uploadRef = useRef(null);
   const submittingRef = useRef(false);
+  const savingPayoutRef = useRef(false);
   const previewsRef = useRef([]);
   const [type, setType] = useState(initialType);
   const [itemIndex, setItemIndex] = useState(initialItemIndex ?? eligibility.exchangeItems[0] ?? 0);
@@ -31,13 +33,23 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
   const [error, setError] = useState('');
   const [photoError, setPhotoError] = useState('');
   const savedAccount = useAuthStore(state => state.user?.bankAccount);
+  const savedUpiId = useAuthStore(state => state.user?.upiDetails?.upiId || '');
   const [bankAccountChoice, setBankAccountChoice] = useState('saved');
+  const [upiChoice, setUpiChoice] = useState('saved');
   const [payoutMethod, setPayoutMethod] = useState('bank');
   const [upiId, setUpiId] = useState('');
+  const [isSavingPayout, setIsSavingPayout] = useState(false);
   const { form: bankForm, errors: bankErrors, handleChange: handleBankChange, validate: validateBankForm } = useBankAccountForm();
   const hasSavedAccount = Boolean(savedAccount?.accountNumber);
   const useSavedAccount = hasSavedAccount && bankAccountChoice === 'saved';
+  const useSavedUpi = Boolean(savedUpiId) && upiChoice === 'saved';
+  const selectedUpiId = useSavedUpi ? savedUpiId : upiId;
   const needsPayout = order.paymentMethod === 'COD' && type !== 'exchange';
+  const busy = isSubmitting || isSavingPayout;
+
+  useEffect(() => {
+    if (needsPayout) useAuthStore.getState().getProfile();
+  }, [needsPayout]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -57,7 +69,7 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
     if (error) errorRef.current?.focus();
   }, [error]);
 
-  const close = () => { if (!submittingRef.current) onClose(); };
+  const close = () => { if (!submittingRef.current && !savingPayoutRef.current) onClose(); };
   const keepFocusInDialog = event => {
     if (event.key !== 'Tab') return;
     const focusable = Array.from(dialogRef.current.querySelectorAll('button:not(:disabled), input:not(:disabled):not([tabindex="-1"]), select:not(:disabled), textarea:not(:disabled), a[href]'))
@@ -92,15 +104,35 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
     setPhotoError('');
   };
 
+  const savePayout = async () => {
+    if (submittingRef.current || savingPayoutRef.current) return;
+    setError('');
+    if (payoutMethod === 'upi' && !isValidUpiId(upiId)) return setError('Enter a valid UPI ID, such as yourname@upi.');
+    if (payoutMethod === 'bank' && !validateBankForm()) return setError('Please check the bank account details below.');
+    savingPayoutRef.current = true;
+    setIsSavingPayout(true);
+    try {
+      await useAuthStore.getState().savePayoutDetails(payoutMethod === 'upi' ? { type: 'upi', upiId } : { type: 'bank', ...bankForm });
+      if (payoutMethod === 'upi') setUpiChoice('saved');
+      else setBankAccountChoice('saved');
+      toast.success('Refund details saved to your profile.');
+    } catch (issue) {
+      setError(issue.response?.data?.message || issue.message || 'Could not save your refund details. Please try again.');
+    } finally {
+      savingPayoutRef.current = false;
+      setIsSavingPayout(false);
+    }
+  };
+
   const handleSubmit = async event => {
     event.preventDefault();
-    if (submittingRef.current) return;
+    if (submittingRef.current || savingPayoutRef.current) return;
     setError('');
     if (!eligibility[type].allowed) return setError(eligibility[type].reason);
     if (type === 'exchange' && !eligibility.exchangeItems.includes(itemIndex)) return setError('Select an eligible item to exchange.');
     if (!reason.trim()) return setError('Tell us what went wrong so we can help.');
     if (photos.length !== 4) return setPhotoError('Please upload all 4 images for review.');
-    if (needsPayout && payoutMethod === 'upi' && !/^[\w.-]+@[\w.-]+$/.test(upiId.trim())) return setError('Enter a valid UPI ID, such as yourname@upi.');
+    if (needsPayout && payoutMethod === 'upi' && !isValidUpiId(selectedUpiId)) return setError('Enter a valid UPI ID, such as yourname@upi.');
     if (needsPayout && payoutMethod === 'bank' && !useSavedAccount && !validateBankForm()) {
       setError('Please check the bank account details below.');
       return;
@@ -117,7 +149,7 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
       data.append('requestType', type);
       data.append('reason', reason.trim());
       if (needsPayout) data.append('payoutDetails', JSON.stringify(payoutMethod === 'upi'
-        ? { type: 'upi', upiId: upiId.trim() }
+        ? { type: 'upi', upiId: selectedUpiId.trim() }
         : { type: 'bank', accountHolderName: account.accountHolderName, bankAccount: account.accountNumber, ifsc: account.ifsc, bankName: account.bankName }));
     }
     photos.forEach(photo => data.append('images', photo.file));
@@ -151,11 +183,11 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
             <h2 id="order-request-title">Let’s make it right</h2>
             <p id="order-request-description">Return, refund or exchange your purchase.</p>
           </div>
-          <button type="button" className="aftercare-close" onClick={close} disabled={isSubmitting} aria-label="Close request"><X size={21} /></button>
+          <button type="button" className="aftercare-close" onClick={close} disabled={busy} aria-label="Close request"><X size={21} /></button>
         </header>
-        <form onSubmit={handleSubmit} className="aftercare-form" aria-busy={isSubmitting}>
+        <form onSubmit={handleSubmit} className="aftercare-form" aria-busy={busy}>
           <div className="aftercare-scroll">
-            <fieldset disabled={isSubmitting} className="aftercare-fields">
+            <fieldset disabled={busy} className="aftercare-fields">
               <fieldset>
                 <legend className="aftercare-label">Request type<RequiredMark /></legend>
                 <div className="aftercare-options">
@@ -233,9 +265,18 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
                       <input type="radio" name="payoutMethod" checked={payoutMethod === value} onChange={() => setPayoutMethod(value)} />{label}
                     </label>)}
                   </div>
-                  {payoutMethod === 'upi' ? <div>
-                    <label htmlFor="return-upi-id" className="aftercare-label">UPI ID<RequiredMark /></label>
-                    <input id="return-upi-id" className="aftercare-input" placeholder="yourname@upi" value={upiId} onChange={event => setUpiId(event.target.value)} autoCapitalize="none" spellCheck={false} required />
+                  {payoutMethod === 'upi' ? <div className="space-y-3">
+                    {savedUpiId && <>
+                      <label className="aftercare-saved-bank">
+                        <input type="radio" name="upiChoice" checked={useSavedUpi} onChange={() => setUpiChoice('saved')} />
+                        <span><strong>Saved UPI ID</strong><span className="break-all">{savedUpiId}</span></span>
+                      </label>
+                      <label className="aftercare-new-bank"><input type="radio" name="upiChoice" checked={!useSavedUpi} onChange={() => setUpiChoice('new')} /> Use a different UPI ID</label>
+                    </>}
+                    {!useSavedUpi && <>
+                      <label htmlFor="return-upi-id" className="aftercare-label">UPI ID<RequiredMark /></label>
+                      <input id="return-upi-id" className="aftercare-input" placeholder="yourname@upi" value={upiId} maxLength={100} onChange={event => setUpiId(event.target.value)} autoCapitalize="none" spellCheck={false} required />
+                    </>}
                   </div> : <div className="space-y-3">
                     {hasSavedAccount && <>
                       <label className="aftercare-saved-bank">
@@ -245,6 +286,12 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
                       <label className="aftercare-new-bank"><input type="radio" name="bankAccountChoice" checked={!useSavedAccount} onChange={() => setBankAccountChoice('new')} /> Use a different bank account</label>
                     </>}
                     {!useSavedAccount && <BankAccountFields searchableBank form={bankForm} errors={bankErrors} onChange={handleBankChange} />}
+                  </div>}
+                  {(payoutMethod === 'bank' ? !useSavedAccount : !useSavedUpi) && <div className="mt-4 space-y-2">
+                    <button type="button" onClick={savePayout} className="aftercare-cancel inline-flex items-center gap-2" disabled={busy}>{isSavingPayout && <LoaderCircle size={16} className="animate-spin" />}Save to profile</button>
+                    <p className="aftercare-hint">{(payoutMethod === 'bank' ? hasSavedAccount : Boolean(savedUpiId))
+                      ? `This replaces your saved ${payoutMethod === 'bank' ? 'bank account' : 'UPI ID'} for future refunds.`
+                      : 'Save these details to use them in Profile and future refund requests.'}</p>
                   </div>}
                 </section>
               ) : type !== 'exchange' && <div className="aftercare-note"><ShieldCheck size={20} /><p>Approved refunds are sent to your original payment method. No bank details needed.</p></div>}
@@ -258,8 +305,8 @@ export default function OrderRequestModal({ order, token, initialType = 'return'
           <footer className="aftercare-modal-footer">
             {error && <p ref={errorRef} tabIndex={-1} className="aftercare-error outline-none" role="alert">{error}</p>}
             <div className="aftercare-footer-row">
-              <button type="button" className="aftercare-cancel" onClick={close} disabled={isSubmitting}>Cancel</button>
-              <button type="submit" className="aftercare-submit" disabled={isSubmitting || photos.length !== 4 || !reason.trim() || !eligibility[type].allowed}>
+              <button type="button" className="aftercare-cancel" onClick={close} disabled={busy}>Cancel</button>
+              <button type="submit" className="aftercare-submit" disabled={busy || photos.length !== 4 || !reason.trim() || !eligibility[type].allowed}>
                 {isSubmitting ? <><LoaderCircle size={18} className="animate-spin" />Submitting…</> : <>Submit {type} request<ArrowUpRight size={18} /></>}
               </button>
             </div>

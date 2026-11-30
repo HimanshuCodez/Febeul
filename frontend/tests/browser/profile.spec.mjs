@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 const shop = 'http://127.0.0.1:5177';
 const address = { _id: 'local-address', name: 'Amelia Rose', address: 'Apartment 12, Rose House', locality: 'Garden Road', city: 'Delhi', state: 'Delhi', zip: '110001', country: 'India', phone: '9000000000', alternatePhone: '9000000001', addressType: 'Home' };
-const account = { accountHolderName: 'Amelia Rose', bankName: 'Local Test Bank', accountNumber: '123456789012', confirmAccountNumber: '123456789012', ifsc: 'HDFC0001234' };
+const account = { accountHolderName: 'Amelia Rose', bankName: 'HDFC Bank', accountNumber: '123456789012', confirmAccountNumber: '123456789012', ifsc: 'HDFC0001234' };
 
 async function mockProfile(page, { signedIn = true, luxe = false } = {}) {
   const state = {
@@ -19,7 +19,17 @@ async function mockProfile(page, { signedIn = true, luxe = false } = {}) {
       try { body = req.postDataJSON(); } catch { /* no body */ }
       state.calls.push({ path: url.pathname, body, token: req.headers().token });
       if (url.pathname === '/api/analytics/config') return route.fulfill({ json: { success: true, enabled: false } });
-      if (url.pathname === '/api/user/profile') return route.fulfill({ json: { success: true, user: state.user } });
+      if (url.pathname === '/api/user/profile') {
+        const user = structuredClone(state.user);
+        if (state.profileDelay) await new Promise(resolve => setTimeout(resolve, state.profileDelay));
+        return route.fulfill({ json: { success: true, user } });
+      }
+      if (url.pathname.startsWith('/api/user/payout-details/')) {
+        if (state.failSave) return route.fulfill({ status: 400, json: { success: false, message: 'Local payout save failure' } });
+        const field = body.type === 'upi' ? 'upiDetails' : 'bankAccount';
+        state.user[field] = url.pathname.endsWith('/remove') ? null : body.type === 'upi' ? { upiId: body.upiId.trim() } : body;
+        return route.fulfill({ json: { success: true, payoutDetails: { bankAccount: state.user.bankAccount || null, upiDetails: state.user.upiDetails || null } } });
+      }
       if (url.pathname === '/api/user/bank-account/add') {
         if (state.failSave) return route.fulfill({ json: { success: false, message: 'Local save failure' } });
         state.user = { ...state.user, bankAccount: { accountHolderName: body.accountHolderName, bankName: body.bankName, accountNumber: body.accountNumber, ifsc: body.ifsc } };
@@ -104,7 +114,12 @@ test('bank validation, request payloads, masking, cancel, error recovery and rem
   await main(page).getByRole('button', { name: 'Save Bank Account' }).click();
   await expect(page.getByLabel('Account Holder Name', { exact: true })).toHaveAttribute('aria-invalid', 'true');
   expect(state.calls.filter(call => call.path.endsWith('/bank-account/add'))).toHaveLength(0);
-  for (const [name, value] of Object.entries(account)) await page.locator('input[name="' + name + '"]').fill(value);
+  for (const [name, value] of Object.entries(account)) if (name !== 'bankName') await page.locator('input[name="' + name + '"]').fill(value);
+  await page.getByRole('button', { name: 'Bank Name', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Select your bank' });
+  await picker.getByRole('searchbox', { name: 'Search banks' }).fill('HDFC');
+  await picker.getByRole('button', { name: 'Select HDFC Bank', exact: true }).click();
+  await picker.getByRole('button', { name: 'Confirm HDFC Bank', exact: true }).click();
   await page.getByLabel('Confirm Account Number', { exact: true }).fill('123456789999');
   await main(page).getByRole('button', { name: 'Save Bank Account' }).click();
   await expect(page.getByText('Account numbers do not match')).toBeVisible();
@@ -113,7 +128,7 @@ test('bank validation, request payloads, masking, cancel, error recovery and rem
   await expect(page.getByText('Local save failure')).toBeVisible();
   await expect(page.getByLabel('Account Number', { exact: true })).toHaveValue(account.accountNumber);
   state.failSave = false; await main(page).getByRole('button', { name: 'Save Bank Account' }).click();
-  await expect(main(page).getByText('Local Test Bank', { exact: true })).toBeVisible();
+  await expect(main(page).getByText('HDFC Bank', { exact: true })).toBeVisible();
   const save = state.calls.find(call => call.path.endsWith('/bank-account/add'));
   expect(save.body).toEqual(account); expect(save.token).toBe('local-test-token');
   await expect(main(page).getByText(account.accountNumber, { exact: true })).toHaveCount(0);
@@ -129,7 +144,7 @@ test('bank validation, request payloads, masking, cancel, error recovery and rem
   await main(page).getByRole('button', { name: 'Remove', exact: true }).click();
   state.failRemove = true; await main(page).getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByText('Local remove failure')).toBeVisible();
-  await expect(main(page).getByText('Local Test Bank', { exact: true })).toBeVisible();
+  await expect(main(page).getByText('HDFC Bank', { exact: true })).toBeVisible();
   state.failRemove = false; await main(page).getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(main(page).getByRole('heading', { name: 'No Bank Account Added' })).toBeVisible();
   const removal = state.calls.find(call => call.path.endsWith('/bank-account/remove')); expect(removal.body).toEqual({}); expect(removal.token).toBe('local-test-token');
@@ -157,4 +172,56 @@ test('Luxe membership details remain available and fit mobile screens', async ({
 test('signed-out visitors retain the authentication redirect', async ({ page }) => {
   await mockProfile(page, { signedIn: false });
   await page.goto(shop + '/profile'); await expect(page).toHaveURL(shop + '/auth');
+});
+
+test('saved UPI validates, survives reload and supports failed save recovery, editing and removal', async ({ page }) => {
+  const state = await mockProfile(page);
+  await page.goto(shop + '/profile'); await tab(page, 'Bank Account');
+  const section = page.getByRole('region', { name: 'Saved UPI details' });
+  await section.getByLabel('UPI ID', { exact: true }).fill('invalid');
+  await section.getByRole('button', { name: 'Save UPI ID' }).click();
+  await expect(section.getByRole('alert')).toContainText('valid UPI ID');
+  expect(state.calls.filter(call => call.path.endsWith('/payout-details/save'))).toHaveLength(0);
+  await section.getByLabel('UPI ID', { exact: true }).fill('amelia@upi');
+  state.failSave = true;
+  await section.getByRole('button', { name: 'Save UPI ID' }).click();
+  await expect(section.getByRole('alert')).toContainText('Local payout save failure');
+  await expect(section.getByLabel('UPI ID', { exact: true })).toHaveValue('amelia@upi');
+  state.failSave = false;
+  await section.getByRole('button', { name: 'Save UPI ID' }).click();
+  await expect(section.getByText('amelia@upi', { exact: true })).toBeVisible();
+  await page.reload(); await tab(page, 'Bank Account');
+  await expect(section.getByText('amelia@upi', { exact: true })).toBeVisible();
+  await section.getByRole('button', { name: 'Edit UPI ID' }).click();
+  await section.getByLabel('UPI ID', { exact: true }).fill('amelia.new@bank');
+  await section.getByRole('button', { name: 'Save UPI ID' }).click();
+  await expect(section.getByText('amelia.new@bank', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 844 });
+  expect(await main(page).evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('saved-upi-mobile.png'), fullPage: true });
+  await section.getByRole('button', { name: 'Remove UPI ID' }).click();
+  await section.getByRole('button', { name: 'Keep UPI ID' }).click();
+  expect(state.calls.filter(call => call.path.endsWith('/payout-details/remove'))).toHaveLength(0);
+  await section.getByRole('button', { name: 'Remove UPI ID' }).click();
+  await section.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(section.getByLabel('UPI ID', { exact: true })).toHaveValue('');
+  const save = state.calls.find(call => call.path.endsWith('/payout-details/save'));
+  expect(save.body).toEqual({ type: 'upi', upiId: 'amelia@upi' }); expect(save.token).toBe('local-test-token');
+  expect(state.errors).toEqual([]);
+});
+
+test('a delayed Profile refresh cannot overwrite a newly saved UPI ID', async ({ page }) => {
+  const state = await mockProfile(page);
+  await page.goto(shop + '/profile');
+  await expect(main(page).getByRole('heading', { name: 'Personal information' })).toBeVisible();
+  state.profileDelay = 1200;
+  const refreshing = page.waitForResponse(response => response.url().endsWith('/api/user/profile'));
+  await tab(page, 'Bank Account');
+  const section = page.getByRole('region', { name: 'Saved UPI details' });
+  await section.getByLabel('UPI ID', { exact: true }).fill('freshly.saved@upi');
+  await section.getByRole('button', { name: 'Save UPI ID' }).click();
+  await expect(section.getByText('freshly.saved@upi', { exact: true })).toBeVisible();
+  await refreshing;
+  await expect(section.getByText('freshly.saved@upi', { exact: true })).toBeVisible();
+  expect(state.errors).toEqual([]);
 });

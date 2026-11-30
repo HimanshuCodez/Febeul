@@ -246,7 +246,7 @@ const adminLogin = async (req, res) => {
 // get user profile
 const getProfile = async (req,res) => {
     try {
-        let user = await userModel.findById(req.userId).select("-password -otp -otp_expiry"); // Use 'let' for reassignment
+        let user = await userModel.findById(req.userId).select("+upiDetails -password -otp -otp_expiry"); // Use 'let' for reassignment
         if (!user) {
             return res.json({ success: false, message: "User not found" });
         }
@@ -419,7 +419,7 @@ const pincodeProxy = async (req, res) => {
 // Get all users
 const getAllUsers = async (req, res) => {
     try {
-        const users = await userModel.find({}).select("-password -otp -otp_expiry -otpPurpose -otpAttempts -registrationNonce -registrationExpires -tokenVersion -bankAccount");
+        const users = await userModel.find({}).select("-password -otp -otp_expiry -otpPurpose -otpAttempts -registrationNonce -registrationExpires -tokenVersion -bankAccount -upiDetails");
         res.json({ success: true, users });
     } catch (error) {
         console.log(error);

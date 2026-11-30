@@ -60,6 +60,7 @@ const userSchema = new mongoose.Schema({
         bankName: { type: String },
         addedAt: { type: Date }
     },
+    upiDetails: { type: new mongoose.Schema({ upiId: { type: String, maxlength: 100 }, addedAt: Date }, { _id: false }), select: false },
     role: { type: String, default: 'user' },
     permissions: [{ type: String }],
     isBlocked: { type: Boolean, default: false },

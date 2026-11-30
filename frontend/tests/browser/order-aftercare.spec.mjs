@@ -17,14 +17,22 @@ const photos = Array.from({ length: 4 }, (_, index) => ({ name: `photo-${index +
 const multipartField = (body, name) => body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]+)`))?.[1];
 
 async function mockApp(context, order = makeOrder()) {
-  const state = { order, calls: [], errors: [], reject: false, delay: 0 };
+  const state = { order, user: structuredClone(buyer), payoutSaves: [], calls: [], errors: [], reject: false, delay: 0 };
   context.on('page', page => page.on('pageerror', error => state.errors.push(error.message)));
   await context.addInitScript(() => localStorage.setItem('token', 'local-order-request-test'));
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
       let result = { success: true, content: null, data: {}, products: [], wishlist: [], cartItems: [], tickets: [], coupons: [], giftWraps: [], reviews: [], policies: [], messages: [] };
-      if (url.pathname === '/api/user/profile') result.user = buyer;
+      if (url.pathname === '/api/user/profile') result.user = state.user;
+      if (url.pathname === '/api/user/bank-account/add' || url.pathname === '/api/user/payout-details/save') {
+        const body = request.postDataJSON();
+        if (state.rejectPayoutSave) return route.fulfill({ status: 400, json: { success: false, message: 'Could not save refund details.' } });
+        if (body.type === 'upi') state.user.upiDetails = { upiId: body.upiId.trim() };
+        else state.user.bankAccount = { accountHolderName: body.accountHolderName, bankName: body.bankName, accountNumber: body.accountNumber, ifsc: body.ifsc };
+        state.payoutSaves.push({ body, token: request.headers().token });
+        result.payoutDetails = { bankAccount: state.user.bankAccount || null, upiDetails: state.user.upiDetails || null };
+      }
       if (url.pathname === '/api/analytics/config') result.enabled = false;
       if (url.pathname === `/api/order/${order._id}`) {
         result.order = { ...state.order, returnStatus: buildCustomerReturnStatus(state.order) };
@@ -56,6 +64,84 @@ async function visit(page, order) {
   await page.goto(`${shop}/order-detail/${order._id}`);
   await expect(page.getByRole('heading', { name: 'Need help with your purchase?' })).toBeVisible();
 }
+async function fillSavedBank(page, scope, { holder = 'Test Buyer', number = '987654321012', ifsc = 'SBIN0001234' } = {}) {
+  await scope.getByLabel('Account Holder Name', { exact: true }).fill(holder);
+  await scope.getByLabel('Account Number', { exact: true }).fill(number);
+  await scope.getByLabel('Confirm Account Number', { exact: true }).fill(number);
+  await scope.getByLabel('IFSC Code', { exact: true }).fill(ifsc);
+  await scope.getByRole('button', { name: 'Bank Name', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Select your bank', exact: true });
+  await picker.getByRole('searchbox', { name: 'Search banks' }).fill('SBI');
+  await picker.getByRole('button', { name: 'Select State Bank of India', exact: true }).click();
+  await picker.getByRole('button', { name: 'Confirm SBI', exact: true }).click();
+}
+
+test('a bank saved with the searchable Profile picker is available in the return form after navigation', async ({ context, page }) => {
+  const order = makeOrder(), state = await mockApp(context, order);
+  state.user.bankAccount = null;
+  await page.goto(shop + '/profile');
+  await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('button', { name: 'Bank Account', exact: true }).click();
+  const profile = page.getByRole('main', { name: 'Account details' });
+  await profile.getByRole('button', { name: 'Add Bank Account', exact: true }).click();
+  await fillSavedBank(page, profile);
+  await profile.getByRole('button', { name: 'Save Bank Account', exact: true }).click();
+  await expect(profile.getByText('State Bank of India', { exact: true })).toBeVisible();
+  await visit(page, order); await action(page, 'Return').click();
+  const modal = page.locator('.aftercare-dialog');
+  await expect(modal.getByRole('radio', { name: /Saved bank account/ })).toBeChecked();
+  await expect(modal.getByText(/State Bank of India.*Ending in 1012/)).toBeVisible();
+  await evidence(modal);
+  await modal.getByRole('button', { name: 'Submit return request' }).click();
+  await expect(modal).toHaveCount(0);
+  expect(JSON.parse(multipartField(state.calls[0].body, 'payoutDetails'))).toEqual({ type: 'bank', accountHolderName: 'Test Buyer', bankAccount: '987654321012', bankName: 'State Bank of India', ifsc: 'SBIN0001234' });
+  expect(state.errors).toEqual([]);
+});
+
+test('bank and UPI saved in a return form appear in Profile, and edited Profile UPI is reused for a refund', async ({ context, page }) => {
+  const order = makeOrder(), state = await mockApp(context, order);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await visit(page, order); await action(page, 'Return').click();
+  const modal = page.locator('.aftercare-dialog');
+  await evidence(modal);
+  await modal.getByRole('radio', { name: 'Use a different bank account' }).check();
+  await fillSavedBank(page, modal);
+  await expect(modal.getByText('This replaces your saved bank account for future refunds.')).toBeVisible();
+  state.rejectPayoutSave = true;
+  await modal.getByRole('button', { name: 'Save to profile', exact: true }).click();
+  await expect(modal.getByRole('alert')).toContainText('Could not save refund details.');
+  await expect(modal.getByLabel('Account Number', { exact: true })).toHaveValue('987654321012');
+  await expect(modal.getByText('4/4 added')).toBeVisible();
+  state.rejectPayoutSave = false;
+  await modal.getByRole('button', { name: 'Save to profile', exact: true }).click();
+  await expect(modal.getByRole('radio', { name: /Saved bank account/ })).toBeChecked();
+  await modal.getByRole('radio', { name: 'UPI', exact: true }).check();
+  await modal.getByLabel('UPI ID', { exact: false }).fill('buyer@upi');
+  await modal.getByRole('button', { name: 'Save to profile', exact: true }).click();
+  await expect(modal.getByRole('radio', { name: /Saved UPI ID/ })).toBeChecked();
+  await modal.screenshot({ path: test.info().outputPath('saved-refund-upi-mobile.png') });
+  expect(state.calls).toHaveLength(0);
+  expect(state.payoutSaves.map(value => value.body.type)).toEqual(['bank', 'upi']);
+  expect(state.payoutSaves.every(value => value.token === 'local-order-request-test')).toBe(true);
+  await modal.getByRole('button', { name: 'Close request', exact: true }).click();
+  await page.goto(shop + '/profile');
+  await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('button', { name: 'Bank Account', exact: true }).click();
+  const profile = page.getByRole('main', { name: 'Account details' });
+  await expect(profile.getByText('State Bank of India', { exact: true })).toBeVisible();
+  const upi = profile.getByRole('region', { name: 'Saved UPI details' });
+  await expect(upi.getByText('buyer@upi', { exact: true })).toBeVisible();
+  await upi.getByRole('button', { name: 'Edit UPI ID', exact: true }).click();
+  await upi.getByLabel('UPI ID', { exact: true }).fill('updated@bank');
+  await upi.getByRole('button', { name: 'Save UPI ID', exact: true }).click();
+  await expect(upi.getByText('updated@bank', { exact: true })).toBeVisible();
+  await visit(page, order); await action(page, 'Refund').click();
+  await modal.getByRole('radio', { name: 'UPI', exact: true }).check();
+  await expect(modal.getByRole('radio', { name: /Saved UPI ID updated@bank/ })).toBeChecked();
+  await evidence(modal);
+  await modal.getByRole('button', { name: 'Submit refund request' }).click();
+  await expect(modal).toHaveCount(0);
+  expect(JSON.parse(multipartField(state.calls[0].body, 'payoutDetails'))).toEqual({ type: 'upi', upiId: 'updated@bank' });
+  expect(state.errors).toEqual([]);
+});
 const action = (page, type) => page.getByRole('region', { name: 'Need help with your purchase?' }).getByRole('button', { name: new RegExp(`^${type}\\b`) });
 async function evidence(modal) {
   await modal.getByRole('textbox', { name: /Reason for your request|Tell us more/ }).fill('The item arrived damaged. Please help resolve this.');
