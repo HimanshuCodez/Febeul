@@ -8,7 +8,7 @@ import { sendTemplateEmail } from '../utils/sendTemplateEmail.js';
 
 const createToken = userToken;
 const canResetPassword = user => Boolean(user && !user.isBlocked && !isPendingSignup(user));
-const passwordResetMessage = 'If this email is registered, a password reset code will be sent.';
+const passwordResetMessage = 'Password reset code sent to your email.';
 
 // Route for user login
 const loginUser = async (req, res) => {
@@ -98,8 +98,11 @@ const forgotPassword = async (req, res) => {
         if (!validator.isEmail(email)) return res.status(400).json({ success: false, message: 'Enter a valid email address.' });
         const user = await userModel.findOne({ email });
 
-        if (!canResetPassword(user)) {
-            return res.json({ success: true, message: passwordResetMessage });
+        if (!user || isPendingSignup(user)) {
+            return res.status(404).json({ success: false, code: 'EMAIL_NOT_REGISTERED', message: isAdminReset ? 'No registered admin account was found for this email.' : 'This email is not registered. Please sign up first.' });
+        }
+        if (user.isBlocked) {
+            return res.status(403).json({ success: false, code: 'ACCOUNT_UNAVAILABLE', message: 'Password reset is unavailable for this account. Please contact support.' });
         }
 
         if (isAdminReset && (user.role !== 'admin' && user.role !== 'staff')) {

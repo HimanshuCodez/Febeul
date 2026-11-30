@@ -6,7 +6,7 @@ import { toast, Toaster } from 'react-hot-toast';
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Mail, Lock } from "lucide-react";
 
-const resetEmailMessage = 'If this email is registered, a password reset code will be sent.';
+const resetEmailMessage = 'Password reset code sent to your email.';
 
 const ForgotPassword = () => {
   const [step, setStep] = useState(1);
@@ -97,8 +97,9 @@ const ForgotPassword = () => {
         } else {
           toast.error(response.message || "Failed to re-send OTP.");
         }
-      } catch {
-        // error is already handled by the store and useEffect
+      } catch (issue) {
+        if (['EMAIL_NOT_REGISTERED', 'ACCOUNT_UNAVAILABLE'].includes(issue.code)) setStep(1);
+        // The error toast is handled by the store and useEffect.
       }
   };
   

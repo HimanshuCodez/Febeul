@@ -22,14 +22,17 @@ const sendEmailOTP = async (req, res) => {
         if (purpose === 'signup' && user && !temporary) {
             return res.status(409).json({ success: false, code: 'EMAIL_ALREADY_REGISTERED', message: 'This email is already registered. Please log in instead.' });
         }
-        if (purpose === 'login' && (!user || temporary || user.isBlocked)) {
-            return res.json({ success: true, message: 'If eligible, a code has been sent to your email.' });
+        if (purpose === 'login' && (!user || temporary)) {
+            return res.status(404).json({ success: false, code: 'EMAIL_NOT_REGISTERED', message: 'This email is not registered. Please sign up first.' });
+        }
+        if (purpose === 'login' && user.isBlocked) {
+            return res.status(403).json({ success: false, code: 'ACCOUNT_UNAVAILABLE', message: 'OTP login is unavailable for this account. Please contact support.' });
         }
         if (!user) user = new userModel({ email, name: 'Temporary OTP User' });
         const code = await issueOtp(user, `email-${purpose}`);
         const result = await sendTemplateEmail('email-otp', email, { userName: user.name === 'Temporary OTP User' ? 'Customer' : user.name, otp: code });
         if (!result.success) throw new Error('Email failed');
-        res.json({ success: true, message: purpose === 'signup' ? 'Signup code sent to your email.' : 'If eligible, a code has been sent to your email.' });
+        res.json({ success: true, message: purpose === 'signup' ? 'Signup code sent to your email.' : 'Login code sent to your email.' });
     } catch {
         res.status(500).json({ success: false, message: 'Unable to send email code.' });
     }

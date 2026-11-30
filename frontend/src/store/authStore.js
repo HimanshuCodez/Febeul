@@ -297,7 +297,9 @@ const useAuthStore = create((set, get) => ({
     } catch (error) {
       const message = error.response?.data?.message || 'Failed to send reset email';
       set({ error: message, loading: false });
-      throw new Error(message);
+      const failure = new Error(message);
+      failure.code = error.response?.data?.code;
+      throw failure;
     }
   },
 

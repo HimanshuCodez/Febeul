@@ -41,7 +41,7 @@ const googleScript = `
 `;
 
 async function mockAuth(page, overrides = {}) {
-  const state = { calls: [], errors: [], enabled: true, configFails: false, scriptFails: false, loginFails: false, holdLogin: false, releases: [], ...overrides };
+  const state = { calls: [], errors: [], enabled: true, configFails: false, scriptFails: false, loginFails: false, loginOtpEligible: true, holdLogin: false, releases: [], ...overrides };
   await page.emulateMedia({ reducedMotion: 'reduce' });
   page.on('pageerror', error => state.errors.push(error.message));
   await page.route('**/*', async route => {
@@ -58,7 +58,12 @@ async function mockAuth(page, overrides = {}) {
       if (url.pathname === '/api/user/auth-config') return route.fulfill({ status: state.configFails ? 503 : 200, json: state.configFails
         ? { success: false } : { success: true, turnstile: { enabled: state.enabled, siteKey: state.enabled ? 'test-public-site-key' : null } } });
       if (url.pathname === '/api/analytics/config') return route.fulfill({ json: { success: true, enabled: false } });
-      if (url.pathname === '/api/user/forgot-password') return route.fulfill({ json: { success: true, message: 'If this email is registered, a password reset code will be sent.' } });
+      if (url.pathname === '/api/user/forgot-password') return route.fulfill({ status: state.resetAllowed ? 200 : 404, json: state.resetAllowed
+        ? { success: true, message: 'Password reset code sent to your email.' }
+        : { success: false, code: 'EMAIL_NOT_REGISTERED', message: 'This email is not registered. Please sign up first.' } });
+      if (url.pathname === '/api/otp/send-email-otp' && body?.purpose === 'login') return route.fulfill({ status: state.loginOtpEligible ? 200 : 404, json: state.loginOtpEligible
+        ? { success: true, message: 'Login code sent to your email.' }
+        : { success: false, code: 'EMAIL_NOT_REGISTERED', message: 'This email is not registered. Please sign up first.' } });
       if (['/api/user/verify-password-otp', '/api/user/reset-password'].includes(url.pathname)) {
         return route.fulfill({ json: state.resetAllowed ? { success: true } : { success: false, message: 'Invalid or expired OTP.' } });
       }
@@ -85,33 +90,86 @@ const submit = page => page.locator('form button[type="submit"]');
 const calls = (state, path) => state.calls.filter(call => call.path === path);
 const solve = page => page.getByRole('button', { name: 'Complete security verification', exact: true }).click();
 
-for (const registered of [false, true]) test(`password reset ${registered ? 'continues for registered users' : 'explains registered-account eligibility and rejects an invalid code'}`, async ({ page }) => {
+for (const registered of [false, true]) test(`password reset ${registered ? 'continues for registered users' : 'rejects unregistered email before showing OTP fields'}`, async ({ page }) => {
   const state = await mockAuth(page, { enabled: false, resetAllowed: registered });
   await page.getByRole('link', { name: 'Forgot Password?' }).click();
   await expect(page.getByRole('heading', { name: /^Reset Password/ })).toBeVisible();
   const email = registered ? user.email : 'unregistered@example.test';
   await page.getByPlaceholder('Email Address', { exact: true }).fill(email.toUpperCase());
   await page.getByRole('button', { name: 'Send OTP', exact: true }).click();
+  expect(calls(state, '/api/user/forgot-password')[0].body).toEqual({ email });
+  if (!registered) {
+    await expect(page.getByText('This email is not registered. Please sign up first.', { exact: true }).first()).toBeVisible();
+    await expect(page.getByPlaceholder('Email Address', { exact: true })).toBeVisible();
+    await expect(page.locator('#otp-1')).toHaveCount(0);
+    await expect(page.getByText('Password reset code sent to your email.', { exact: true })).toHaveCount(0);
+    expect(calls(state, '/api/user/verify-password-otp')).toHaveLength(0);
+    expect(calls(state, '/api/user/reset-password')).toHaveLength(0);
+    expect(state.errors).toEqual([]);
+    return;
+  }
   await expect(page.locator('#otp-1')).toBeVisible();
   await expect(page.getByText('Reset codes are sent only to registered accounts.', { exact: false })).toBeVisible();
-  await expect(page.getByText('If this email is registered, a password reset code will be sent.', { exact: true }).first()).toBeVisible();
-  expect(calls(state, '/api/user/forgot-password')[0].body).toEqual({ email });
+  await expect(page.getByText('Password reset code sent to your email.', { exact: true }).first()).toBeVisible();
   await page.getByRole('button', { name: 'Resend', exact: true }).click();
   await expect.poll(() => calls(state, '/api/user/forgot-password').length).toBe(2);
   for (let i = 1; i <= 6; i++) await page.locator(`#otp-${i}`).fill(String(i));
   await page.getByRole('button', { name: 'Verify OTP', exact: true }).click();
-  if (registered) {
-    await page.getByPlaceholder('New Password', { exact: true }).fill('NewPassword123!');
-    await page.getByPlaceholder('Confirm Password', { exact: true }).fill('NewPassword123!');
-    await page.getByRole('button', { name: 'Reset Password', exact: true }).click();
-    await expect(page).toHaveURL(shop + '/auth');
-    expect(calls(state, '/api/user/reset-password')[0].body).toEqual({ email, otp: '123456', newPassword: 'NewPassword123!' });
-  } else {
-    await expect(page.getByText('Invalid or expired OTP.', { exact: true }).first()).toBeVisible();
-    await expect(page.locator('#otp-1')).toBeVisible();
-    await expect(page.getByPlaceholder('New Password', { exact: true })).toHaveCount(0);
-    expect(calls(state, '/api/user/reset-password')).toHaveLength(0);
-  }
+  await page.getByPlaceholder('New Password', { exact: true }).fill('NewPassword123!');
+  await page.getByPlaceholder('Confirm Password', { exact: true }).fill('NewPassword123!');
+  await page.getByRole('button', { name: 'Reset Password', exact: true }).click();
+  await expect(page).toHaveURL(shop + '/auth');
+  expect(calls(state, '/api/user/reset-password')[0].body).toEqual({ email, otp: '123456', newPassword: 'NewPassword123!' });
+  expect(state.errors).toEqual([]);
+});
+
+test('login OTP for unregistered email shows a sign-up error without a sent toast or OTP screen', async ({ page }) => {
+  const state = await mockAuth(page, { loginOtpEligible: false });
+  await page.getByPlaceholder('Email Address', { exact: true }).fill('unregistered@example.test');
+  await solve(page);
+  await page.getByRole('button', { name: 'Login with OTP', exact: true }).click();
+  await expect(page.getByText('This email is not registered. Please sign up first.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByPlaceholder('Email Address', { exact: true })).toBeVisible();
+  await expect(page.locator('#login-otp-0')).toHaveCount(0);
+  await expect(page.getByText('Login code sent to your email.', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('OTP sent to unregistered@example.test', { exact: true })).toHaveCount(0);
+  expect(calls(state, '/api/otp/send-email-otp')).toHaveLength(1);
+  expect(calls(state, '/api/otp/verify-email-login-otp')).toHaveLength(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('reset resend returns to email entry when the account is no longer registered', async ({ page }) => {
+  const state = await mockAuth(page, { enabled: false, resetAllowed: true });
+  await page.getByRole('link', { name: 'Forgot Password?' }).click();
+  await expect(page.getByRole('heading', { name: /^Reset Password/ })).toBeVisible();
+  await page.getByPlaceholder('Email Address', { exact: true }).fill(user.email);
+  await page.getByRole('button', { name: 'Send OTP', exact: true }).click();
+  await expect(page.locator('#otp-1')).toBeVisible();
+  state.resetAllowed = false;
+  await page.getByRole('button', { name: 'Resend', exact: true }).click();
+  await expect(page.getByText('This email is not registered. Please sign up first.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByPlaceholder('Email Address', { exact: true })).toBeVisible();
+  await expect(page.locator('#otp-1')).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('login OTP resend returns to email entry when the account is no longer registered', async ({ page }) => {
+  await page.addInitScript(() => {
+    const interval = window.setInterval;
+    window.setInterval = (callback, delay, ...args) => interval(callback, delay === 1000 ? 10 : delay, ...args);
+  });
+  const state = await mockAuth(page);
+  await page.getByPlaceholder('Email Address', { exact: true }).fill(user.email);
+  await solve(page);
+  await page.getByRole('button', { name: 'Login with OTP', exact: true }).click();
+  await expect(page.locator('#login-otp-0')).toBeVisible();
+  state.loginOtpEligible = false;
+  await solve(page);
+  await page.getByRole('button', { name: 'Resend OTP', exact: true }).click();
+  await expect(page.getByText('This email is not registered. Please sign up first.', { exact: true }).first()).toBeVisible();
+  await expect(page.getByPlaceholder('Email Address', { exact: true })).toBeVisible();
+  await expect(page.locator('#login-otp-0')).toHaveCount(0);
+  expect(calls(state, '/api/otp/send-email-otp')).toHaveLength(2);
   expect(state.errors).toEqual([]);
 });
 

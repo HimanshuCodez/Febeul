@@ -203,10 +203,19 @@ const AuthPage = () => {
       const url = `${import.meta.env.VITE_BACKEND_URL}/api/otp/send-email-otp`;
       await withVerification(async turnstileToken => {
         const payload = { email, purpose: 'login', turnstileToken };
-        const response = await axios.post(url, payload);
+        let response;
+        try { response = await axios.post(url, payload); }
+        catch (error) {
+          if (['EMAIL_NOT_REGISTERED', 'ACCOUNT_UNAVAILABLE'].includes(error.response?.data?.code)) {
+            setStep(1);
+            setIsTimerActive(false);
+            setTimer(0);
+          }
+          throw error;
+        }
 
         if (response.data.success) {
-          toast.success(`OTP sent to ${email}`);
+          toast.success(response.data.message || `OTP sent to ${email}`);
           setStep(2);
           setIsTimerActive(true);
           setTimer(60);

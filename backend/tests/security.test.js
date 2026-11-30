@@ -216,6 +216,7 @@ test('forgot-password email is delivered with a hashed reset code and no code in
     const email = nock('https://api.resend.com').post('/emails', body => /\d{6}/.test(body.html)).reply(200, { id: 'reset' });
     const result = await request('/forgot', { email: customer.email });
     assert.equal(result.data.success, true); assert.equal(email.isDone(), true);
+    assert.equal(result.data.message, 'Password reset code sent to your email.');
     const saved = await userModel.findById(customer._id);
     assert.equal(saved.otpPurpose, 'password-reset'); assert.match(saved.otp, /^[a-f\d]{64}$/);
     assert.doesNotMatch(JSON.stringify(result.data), /\d{6}/);
@@ -235,16 +236,61 @@ test('forgot-password never emails unknown, unfinished or blocked accounts or ch
         assert.equal(invalid.data.success, false);
     }
     const unknown = await request('/forgot', { email: 'unregistered@security.test' });
-    assert.equal(unknown.data.success, true);
+    assert.equal(unknown.status, 404);
+    assert.equal(unknown.data.success, false);
+    assert.equal(unknown.data.code, 'EMAIL_NOT_REGISTERED');
+    assert.match(unknown.data.message, /not registered.*sign up/i);
     for (const account of [pending, verified, blocked, blockedPending]) {
         const before = await userModel.findById(account._id).lean();
         const result = await request('/forgot', { email: ` ${account.email.toUpperCase()} ` });
-        assert.equal(result.status, 200);
-        assert.deepEqual(result.data, unknown.data);
+        assert.equal(result.status, account.isBlocked ? 403 : 404);
+        assert.equal(result.data.success, false);
+        assert.equal(result.data.code, account.isBlocked ? 'ACCOUNT_UNAVAILABLE' : 'EMAIL_NOT_REGISTERED');
+        if (!account.isBlocked) assert.deepEqual(result.data, unknown.data);
         assert.deepEqual(await userModel.findById(account._id).lean(), before);
     }
     assert.equal(delivery.isDone(), false);
     assert.equal(await userModel.countDocuments(), count);
+});
+
+test('login OTP rejects unknown and unfinished signups without sending mail, issuing codes or creating accounts', async () => {
+    const pending = await userModel.create({ email: 'unfinished-login@security.test', name: 'Temporary OTP User' });
+    await issueOtp(pending, 'email-signup');
+    const verified = await userModel.create({ email: 'verified-login@security.test', name: 'Temporary OTP User', registrationNonce: 'unused-signup-proof', registrationExpires: new Date(Date.now() + 600_000) });
+    const blocked = await userModel.create({ email: 'blocked-login@security.test', name: 'Buyer', isBlocked: true });
+    const delivery = nock('https://api.resend.com').post('/emails').reply(200, { id: 'must-not-send' });
+    const count = await userModel.countDocuments();
+    const unknown = await request('/send-email', { email: 'unknown-login@security.test', purpose: 'login' });
+    assert.equal(unknown.status, 404);
+    assert.equal(unknown.data.success, false);
+    assert.equal(unknown.data.code, 'EMAIL_NOT_REGISTERED');
+    assert.match(unknown.data.message, /not registered.*sign up/i);
+    for (const account of [pending, verified, blocked]) {
+        const before = await userModel.findById(account._id).lean();
+        const result = await request('/send-email', { email: ` ${account.email.toUpperCase()} `, purpose: 'login' });
+        assert.equal(result.status, account.isBlocked ? 403 : 404);
+        assert.equal(result.data.success, false);
+        assert.equal(result.data.code, account.isBlocked ? 'ACCOUNT_UNAVAILABLE' : 'EMAIL_NOT_REGISTERED');
+        assert.deepEqual(await userModel.findById(account._id).lean(), before);
+    }
+    assert.equal(delivery.isDone(), false);
+    assert.equal(await userModel.countDocuments(), count);
+});
+
+test('registered login OTP reports success only when the email provider accepts the code', async () => {
+    const delivery = nock('https://api.resend.com').post('/emails', body => body.to === customer.email).reply(200, { id: 'login-code' });
+    const sent = await request('/send-email', { email: customer.email, purpose: 'login' });
+    assert.equal(sent.status, 200);
+    assert.equal(sent.data.success, true);
+    assert.equal(sent.data.message, 'Login code sent to your email.');
+    assert.equal(delivery.isDone(), true);
+    const saved = await userModel.findById(customer._id);
+    assert.equal(saved.otpPurpose, 'email-login');
+    assert.match(saved.otp, /^[a-f\d]{64}$/);
+    nock('https://api.resend.com').post('/emails').reply(400, { message: 'Local delivery failure' });
+    const failed = await request('/send-email', { email: customer.email, purpose: 'login' });
+    assert.equal(failed.status, 500);
+    assert.equal(failed.data.success, false);
 });
 
 test('unfinished and blocked accounts cannot use reset codes issued before the eligibility check', async () => {
