@@ -50,6 +50,7 @@ import FebeulLoader from "./components/Loader";
 import ScrollToTop from "./components/ScrollToTop";
 import BackToTop from "./components/BackToTop";
 import AnalyticsConsent from "./analytics/AnalyticsConsent";
+import NotificationCenter from './components/NotificationCenter';
 
 const AppContent = () => {
   const location = useLocation();
@@ -190,6 +191,7 @@ const AppContent = () => {
         <Route path="/address" element={<Address />} /> {/* Added route for Address */}
 
         <Route path="/wishlist" element={<Wishlist />} />
+        <Route path="/notifications" element={<NotificationCenter mode="page" />} />
         <Route path="/cart" element={<Cart />} />
 
         <Route path="/support" element={<Support />} />

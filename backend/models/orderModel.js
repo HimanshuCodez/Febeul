@@ -1,4 +1,5 @@
 import mongoose from 'mongoose'
+import { outboxPlugin } from '../notifications/outbox.js';
 
 const orderSchema = new mongoose.Schema({
     orderItemId: { type: String, unique: true, sparse: true, index: true }, // Random 8-digit customer/admin-facing order reference
@@ -207,6 +208,7 @@ const orderSchema = new mongoose.Schema({
     }
 })
 
+orderSchema.plugin(outboxPlugin, { kind: 'order' });
 orderSchema.index({ 'refundDetails.autoProcess': 1, 'refundDetails.nextRetryAt': 1 });
 const orderModel = mongoose.models.order || mongoose.model('order',orderSchema)
 export default orderModel;

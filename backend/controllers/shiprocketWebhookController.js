@@ -55,7 +55,7 @@ const handleExchangeWebhook = async (req, res, { isReverse, order_id, shipment_i
 
     if (!exchange) {
         console.log(`Exchange not found for Shiprocket identifiers: awb: ${awb}, order_id: ${order_id}, shipment_id: ${shipment_id}`);
-        return res.status(404).json({ success: false, message: 'Exchange not found' });
+        return res.status(200).json({ success: true, ignored: true, message: 'No matching exchange; webhook acknowledged' });
     }
 
     const mapped = mapShiprocketStatus(current_status);
@@ -123,13 +123,13 @@ export const handleWebhook = async (req, res) => {
 
 
 
-    const { order_id, shipment_id, current_status } = req.body;
-    const awb = req.body.awb;
-    const srOrderId = req.body.sr_order_id;
+    const { order_id, shipment_id, current_status, awb, sr_order_id: srOrderId } = req.body || {};
 
-    if (!awb && !order_id && !shipment_id) {
+    if (!awb && !order_id && !shipment_id && !srOrderId) {
+        // Shiprocket requires HTTP 200 for its connection check and callbacks.
+        // Acknowledge authenticated probes without looking up or updating orders.
         console.log("Webhook ignored: Missing awb, order_id, or shipment_id");
-        return res.status(400).json({ success: false, message: 'Missing tracking identifier' });
+        return res.status(200).json({ success: true, ignored: true, message: 'No tracking identifier; webhook acknowledged' });
     }
 
     try {
@@ -137,7 +137,7 @@ export const handleWebhook = async (req, res) => {
         // collection entirely — routed off to their own handler before any of
         // the order/return matching below, which knows nothing about them.
         if (typeof order_id === 'string' && (order_id.startsWith('EXCR-') || order_id.startsWith('EXCF-'))) {
-            return handleExchangeWebhook(req, res, {
+            return await handleExchangeWebhook(req, res, {
                 isReverse: order_id.startsWith('EXCR-'),
                 order_id, shipment_id, awb, srOrderId, current_status
             });
@@ -176,7 +176,7 @@ export const handleWebhook = async (req, res) => {
 
         if (!order) {
             console.log(`Order not found for Shiprocket identifiers: awb: ${awb}, order_id: ${order_id}, shipment_id: ${shipment_id}`);
-            return res.status(404).json({ success: false, message: 'Order not found' });
+            return res.status(200).json({ success: true, ignored: true, message: 'No matching order; webhook acknowledged' });
         }
 
         const mapped = mapShiprocketStatus(current_status);

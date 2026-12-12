@@ -20,6 +20,7 @@ import { Link, useNavigate, useLocation } from "react-router-dom";
 import useAuthStore from "../store/authStore";
 import axios from "axios";
 import { toast } from "react-hot-toast";
+import NotificationCenter from './NotificationCenter';
 
 // Fallback mirrors the historical hardcoded mega-menu exactly, so the nav
 // looks identical until an admin edits Settings > Product Taxonomy (same
@@ -284,6 +285,7 @@ export default function Header() {
                   </div>
                   
                   <div className="flex-1 flex items-center justify-end gap-3 md:gap-5">
+                              {isAuthenticated && <NotificationCenter />}
                               {isAuthenticated && (
                                 <Link to={"/wishlist"} className="relative">
                                   <Heart className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white" />

@@ -23,6 +23,13 @@ const otpDefinition = (cmsName, subject, purpose) => ({
 });
 
 const DEFINITIONS = {
+    'notification-update': {
+        cmsName: 'notificationUpdateEmail', subject: '{{notificationTitle}}', title: '{{notificationTitle}}',
+        body: '<p>Hello {{userName}},</p><p>{{notificationBody}}</p>{{#if notificationSummary}}<p>{{notificationSummary}}</p>{{/if}}',
+        button: { text: 'View update', url: '{{notificationUrl}}' },
+        tokens: [...customerTokens, ...['notificationTitle', 'notificationBody', 'notificationSummary', 'notificationUrl'].map(key => textToken(key, key.replace('notification', 'Notification ')))],
+        requiredHtmlTokens: ['notificationBody', 'notificationUrl'],
+    },
     'order-confirmation': {
         cmsName: ORDER_EMAIL_CMS_NAME,
         requiredHtmlTokens: ['itemRows', 'totalAmount', 'orderId'],
@@ -165,6 +172,7 @@ export const buildEmailTokens = (type, data = {}) => {
         currentYear: String(new Date().getFullYear()),
     };
     if (type.endsWith('-otp')) Object.assign(tokens, { otp: String(data.otp || ''), expiryMinutes: '5' });
+    if (type === 'notification-update') Object.assign(tokens, { notificationTitle: data.notificationTitle || 'An update from Febeul', notificationBody: data.notificationBody || 'Sign in to view your update.', notificationSummary: data.notificationSummary || '', notificationUrl: safeEmailUrl(data.notificationUrl, 'https://febeul.com/profile') });
     if (hasOrder) tokens.orderId = String(data.orderId || tokens.orderId || '').slice(-8).toUpperCase();
     if (hasOrder) tokens.orderUrl = safeEmailUrl(data.orderUrl || tokens.orderUrl, 'https://febeul.onrender.com/myorders');
     if (type === 'order-shipped') Object.assign(tokens, {

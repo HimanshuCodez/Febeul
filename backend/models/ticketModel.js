@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { outboxPlugin } from '../notifications/outbox.js';
 
 const messageSchema = new mongoose.Schema({
     sender: { type: String, enum: ['user', 'admin'], required: true },
@@ -28,5 +29,6 @@ const ticketSchema = new mongoose.Schema({
     },
 }, { timestamps: true });
 
+ticketSchema.plugin(outboxPlugin, { kind: 'ticket' });
 export const ticketModel = mongoose.models.ticket || mongoose.model('ticket', ticketSchema);
 

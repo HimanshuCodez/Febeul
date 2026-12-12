@@ -25,11 +25,13 @@ import errorHandler from './middleware/errorHandler.js'
 import analyticsRouter from './analytics/routes.js'
 import { startCancellationRefundWorker } from './utils/cancellationRefunds.js';
 import { razorpayXPayoutWebhook } from './controllers/codPayoutController.js';
+import notificationRouter from './notifications/routes.js';
+import { startNotificationWorker } from './notifications/worker.js';
 
 // App Config
 const app = express()
 const port = process.env.PORT || 4000
-connectDB().then(() => startCancellationRefundWorker())
+connectDB().then(() => { startCancellationRefundWorker(); startNotificationWorker(); })
 connectCloudinary()
 
 // middlewares
@@ -42,6 +44,7 @@ app.use(rejectUnsafeInput)
 
 // api endpoints
 app.use('/api/user',userRouter)
+app.use('/api/notifications', notificationRouter)
 app.use('/api/product',productRouter)
 app.use('/api/cart',cartRouter)
 app.use('/api/order',orderRouter)

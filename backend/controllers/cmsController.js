@@ -110,6 +110,10 @@ const uploadCmsImage = async (req, res) => {
     } catch (error) {
         const providerMessage = String(error?.message || error?.error?.message || '');
         console.error('CMS media upload failed', { code: error?.http_code });
+        if ([401, 403].includes(error?.http_code) || /action is disabled|cloud_name.*disabled|account.*disabled|ACL deny/i.test(providerMessage)) {
+            // This is provider authorization, not an expired admin session.
+            return res.status(502).json({ success: false, code: 'MEDIA_PROVIDER_RESTRICTED', message: 'Cloudinary is refusing media uploads. Check the Cloudinary account status, server credentials and upload permissions.' });
+        }
         if (error?.http_code === 413 || /file size too large|file too large|exceeds.*(?:size|limit)|maximum file size/i.test(providerMessage)) {
             return res.status(413).json({ success: false, code: 'MEDIA_PROVIDER_SIZE_LIMIT', message: 'Cloudinary rejected this file because it exceeds your account’s upload limit. Reduce the file size or increase the upload limit in your Cloudinary account.' });
         }

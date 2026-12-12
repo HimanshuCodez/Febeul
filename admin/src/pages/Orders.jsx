@@ -19,7 +19,7 @@ import {
 const Orders = ({ token }) => {
   const [orders, setOrders] = useState([])
   const fetchVersion = useRef(0);
-  const [expandedOrderId, setExpandedOrderId] = useState(null);
+  const [expandedOrderId, setExpandedOrderId] = useState(() => new URLSearchParams(window.location.search).get('record'));
   const [currentPage, setCurrentPage] = useState(1);
   const [itemsPerPage, setItemsPerPage] = useState(5);
   const [activeTab, setActiveTab] = useState('orders');
@@ -73,6 +73,10 @@ const Orders = ({ token }) => {
   const [orderStartDate, setOrderStartDate] = useState('');
   const [orderEndDate, setOrderEndDate] = useState('');
   const [orderSearch, setOrderSearch] = useSearchPrefill();
+  useEffect(() => {
+    const record = new URLSearchParams(window.location.search).get('record');
+    if (record && /^[a-f\d]{24}$/i.test(record)) setOrderSearch(record);
+  }, [setOrderSearch]);
 
   // Sorting Configs
   const [pincodeSort, setPincodeSort] = useState({ key: 'orderCount', direction: 'desc' });

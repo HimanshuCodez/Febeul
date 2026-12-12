@@ -21,6 +21,13 @@ const Tickets = ({ token, unreadCounts = {}, onUnreadChange }) => {
   const [tickets, setTickets] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedTicket, setSelectedTicket] = useState(null);
+  const notificationRecord = useRef(new URLSearchParams(window.location.search).get('record'));
+  useEffect(() => {
+    if (!notificationRecord.current || !tickets.length) return;
+    const record = tickets.find(ticket => ticket._id === notificationRecord.current);
+    if (record) { setSelectedTicket(record); setActiveTab(record.type === 'appeal' ? 'appeals' : 'tickets'); }
+    notificationRecord.current = null;
+  }, [tickets]);
   const [activeTab, setActiveTab] = useState('tickets'); // 'tickets', 'appeals'
   const [isUnblocking, setIsUnblocking] = useState(false);
   const [filterStatus, setFilterStatus] = useState('all'); // 'all', 'open', 'closed', 'pending'

@@ -1,0 +1,37 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+const script = readFileSync(new URL('../../frontend/public/notification-sw.js', import.meta.url), 'utf8');
+function worker() {
+  const handlers = {}, cache = new Map(), shown = [], opened = [], clicks = [];
+  const self = { location: { origin: 'https://shop.example.test' }, addEventListener: (name, fn) => { handlers[name] = fn; }, skipWaiting() {}, clients: { claim() {}, async matchAll() { return []; }, async openWindow(url) { opened.push(url); } }, registration: { async getNotifications() { return shown; }, async showNotification(title, options) { shown.push({ title, ...options, close() { this.closed = true; } }); } } };
+  vm.runInNewContext(script, { self, URL, Response, caches: { async open() { return { async match(key) { return cache.get(key)?.clone(); }, async put(key, response) { cache.set(key, response.clone()); } }; } }, async fetch(url) { clicks.push(url); } });
+  const trigger = async (name, event) => { const pending = []; handlers[name]({ ...event, waitUntil(promise) { pending.push(promise); } }); await Promise.all(pending); };
+  const bind = value => trigger('message', { source: { url: self.location.origin + '/profile' }, data: { type: 'febeul-notification-session', audience: 'customer', binding: value } });
+  const push = data => trigger('push', { data: { json: () => data } });
+  return { bind, push, trigger, shown, opened, clicks };
+}
+const payload = { audience: 'customer', binding: 'session-a', body: 'Your order has an update.', link: '/order-detail/650000000000000000000011', tag: 'local-test', api: 'https://api.example.test', clickToken: 'scoped-token' };
+test('service worker suppresses old account pushes and clears already displayed notifications on logout or switching', async () => {
+  const app = worker();
+  await app.push(payload); assert.equal(app.shown.length, 0);
+  await app.bind('session-a'); await app.push(payload); assert.equal(app.shown.length, 1);
+  await app.bind('session-b'); assert.equal(app.shown[0].closed, true);
+  await app.push(payload); assert.equal(app.shown.length, 1);
+  await app.trigger('notificationclick', { notification: app.shown[0] }); assert.equal(app.opened.length, 0); assert.equal(app.clicks.length, 0);
+  await app.push({ ...payload, binding: 'session-b' }); assert.equal(app.shown.length, 2);
+  await app.bind(null); await app.push({ ...payload, binding: 'session-b' }); assert.equal(app.shown.length, 2);
+});
+test('service worker accepts only same-origin allowlisted destinations and records scoped clicks', async () => {
+  const app = worker(); await app.bind('session-a');
+  for (const link of ['//evil.test/order', 'https://evil.test/order', '/api/user/profile', '/order-detail/../profile', '/orders']) await app.push({ ...payload, link });
+  assert.equal(app.shown.length, 0);
+  await app.push(payload); await app.trigger('notificationclick', { notification: app.shown[0] });
+  assert.deepEqual(app.opened, ['https://shop.example.test' + payload.link]);
+  assert.deepEqual(app.clicks, ['https://api.example.test/api/notifications/push-click']);
+});
+test('admin and storefront service workers stay identical and never intercept application fetches', () => {
+  assert.equal(readFileSync(new URL('../../admin/public/notification-sw.js', import.meta.url), 'utf8'), script);
+  assert.doesNotMatch(script, /addEventListener\(['"]fetch/);
+});

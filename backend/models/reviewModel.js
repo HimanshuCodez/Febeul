@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { outboxPlugin } from '../notifications/outbox.js';
 
 const reviewSchema = new mongoose.Schema({
     productId: {
@@ -36,6 +37,7 @@ const reviewSchema = new mongoose.Schema({
     }
 });
 
+reviewSchema.plugin(outboxPlugin, { kind: 'review' });
 const reviewModel = mongoose.models.review || mongoose.model("review", reviewSchema);
 
 export default reviewModel;

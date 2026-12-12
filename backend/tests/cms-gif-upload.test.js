@@ -109,5 +109,18 @@ test('provider timeouts and unexpected failures return useful errors without lea
     assert.equal((await upload()).status, 504);
     providerError = { http_code: 401, message: 'private-api-secret' };
     const result = await upload();
-    assert.equal(result.status, 500); assert.equal(result.data.message, 'Error uploading media. Please try again.');
+    assert.equal(result.status, 502); assert.equal(result.data.code, 'MEDIA_PROVIDER_RESTRICTED');
+    assert.match(result.data.message, /Cloudinary.*account status/); assert.equal(result.data.message.includes('private-api-secret'), false);
+    providerError = { http_code: 500, message: 'private-api-secret' };
+    const unexpected = await upload();
+    assert.equal(unexpected.status, 500); assert.equal(unexpected.data.message, 'Error uploading media. Please try again.');
+});
+
+test('disabled Cloudinary actions and delivery restrictions are reported without logging the admin out', async () => {
+    for (const error of [{ http_code: 401, message: 'action is disabled for example-cloud' }, { http_code: 403, message: 'ACL deny' }]) {
+        providerError = error;
+        const result = await upload();
+        assert.equal(result.status, 502); assert.equal(result.data.code, 'MEDIA_PROVIDER_RESTRICTED');
+        assert.equal(result.data.message.includes('example-cloud'), false);
+    }
 });

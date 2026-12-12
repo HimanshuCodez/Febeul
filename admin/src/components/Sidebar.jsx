@@ -7,7 +7,7 @@ import {
   Wrench, Sliders, Zap, Type, ChevronDown, ChevronRight,
   Menu, X, Truck, Undo2, Tags, Trash2, Search,
   ChevronsLeft, ChevronsRight, SearchX, Repeat,
-  UserCog, Activity, MailCheck, Share2, Crown
+  UserCog, Activity, MailCheck, Share2, Crown, Bell
 } from 'lucide-react'
 import './Sidebar.css'
 import UnreadTicketBadge from './UnreadTicketBadge';
@@ -19,6 +19,7 @@ const NAV_SECTIONS = [
     label: 'Overview',
     items: [
       { to: '/', icon: LayoutDashboard, label: 'Dashboard', permission: '/' },
+      { to: '/notifications', icon: Bell, label: 'Notifications', permission: '/notifications' },
       { to: '/allusers', icon: Users, label: 'All Users', permission: '/allusers' },
     ],
   },
@@ -203,6 +204,7 @@ const Sidebar = ({ role, permissions = [], onNavigate, unreadTicketCount = 0 }) 
   }, [collapsed]);
 
   const isAllowed = (path) => {
+    if (path === '/notifications') return true;
     if (role === 'admin') return true;
     return permissions.includes(path);
   };

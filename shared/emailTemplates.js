@@ -1,4 +1,5 @@
 export const EMAIL_TEMPLATE_OPTIONS = [
+    { id: 'notification-update', label: 'Notification Update', description: 'Branded account, return, payment, stock, digest and opted-in reminder updates. Existing order templates are reused for order emails.' },
     { id: 'order-confirmation', label: 'Order Confirmation', description: 'Design the email customers receive right after placing an order.' },
     { id: 'welcome', label: 'Welcome', description: 'Design the welcome email customers receive after registering an account.' },
     { id: 'email-otp', label: 'Email Verification / Login OTP', description: 'Design the verification code email used for customer signup and email login.' },

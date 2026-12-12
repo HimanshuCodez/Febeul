@@ -7,6 +7,9 @@ import PDFDocument from 'pdfkit';
 import os from 'os';
 import { v2 as cloudinary } from 'cloudinary';
 import { sendEmail } from '../utils/sendEmail.js';
+import { notificationsEnabled } from '../notifications/outbox.js';
+import { NotificationCampaign } from '../notifications/models.js';
+import { adminIdentity } from '../notifications/policy.js';
 
 // Controller to send marketing/marketing emails to all users
 export const sendMarketingMail = async (req, res) => {
@@ -38,6 +41,12 @@ export const sendMarketingMail = async (req, res) => {
 
         if (users.length === 0) {
             return res.status(404).json({ success: false, message: "No users found for the selected target." });
+        }
+
+        if (notificationsEnabled()) {
+            if (!['all', 'luxe', 'new', 'specific'].includes(target) || typeof subject !== 'string' || subject.length > 200 || typeof htmlContent !== 'string' || htmlContent.length > 90000) return res.status(400).json({ success: false, message: 'Invalid campaign content or audience.' });
+            const campaign = await NotificationCampaign.create({ kind: 'sale', segment: target, specificUsers: target === 'specific' ? users.map(user => String(user._id)) : undefined, subject, templateHtml: htmlContent, createdBy: req.adminId || adminIdentity(req.userEmail), status: 'queued', processedAfter: '' });
+            return res.json({ success: true, campaignId: String(campaign._id), message: 'Campaign queued. Only customers with explicit channel consent will receive it, subject to quiet hours and daily limits. View delivery and click counts in Notifications.' });
         }
 
         // We'll send emails in chunks to avoid overwhelming the service if there are many users

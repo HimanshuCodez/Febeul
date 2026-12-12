@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { outboxPlugin } from '../notifications/outbox.js';
 
 const productSchema = new mongoose.Schema({
     name: { type: String, required: true },
@@ -50,6 +51,7 @@ const productSchema = new mongoose.Schema({
     }
 })
 
+productSchema.plugin(outboxPlugin, { kind: 'product' });
 const productModel  = mongoose.models.product || mongoose.model("product",productSchema);
 
 export default productModel

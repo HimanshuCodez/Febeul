@@ -1,7 +1,9 @@
 /* eslint-disable react/prop-types -- Admin shell props come from App. */
 import ThemeToggle from './ThemeToggle'
+import NotificationCenter from './NotificationCenter';
+import { detachNotificationDevice } from '../../../shared/notificationClient.js';
 
-const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, theme, onToggleTheme}) => {
+const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, theme, onToggleTheme, token, canCampaign}) => {
   return (
     <div className='admin-navbar flex items-center bg-black justify-between py-2 px-4 sm:px-6 lg:px-8'>
         <img 
@@ -10,6 +12,7 @@ const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, t
             alt="Logo" 
         />
         <div className='flex items-center gap-2 sm:gap-4'>
+            <NotificationCenter token={token} canCampaign={canCampaign} />
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <div className='flex flex-col items-end'>
                 <p className='hidden sm:block text-white font-medium'>
@@ -22,7 +25,7 @@ const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, t
                 )}
             </div>
             <button 
-                onClick={()=>{setToken(''); setRole(''); setUserEmail(''); setPermissions([]);}} 
+                onClick={()=>{void detachNotificationDevice({ api: import.meta.env.VITE_BACKEND_URL, audience: 'admin', token }); setToken(''); setRole(''); setUserEmail(''); setPermissions([]);}}
                 className='bg-red-500 text-white px-4 py-2 rounded-full text-xs sm:text-sm hover:bg-red-600 transition-colors'>
                 Logout
             </button>

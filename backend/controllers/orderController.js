@@ -20,6 +20,7 @@ import { buildAdminOrderTracking } from '../utils/adminOrderTracking.js';
 import crypto from 'crypto'
 import { buildInvoicePDF } from '../templates/invoiceGenerator.js'; // New import for PDF generation logic
 import { sendEmail } from '../utils/sendEmail.js'; // New import for email utility
+import { notificationsEnabled } from '../notifications/outbox.js';
 import { sendTemplateEmail } from '../utils/sendTemplateEmail.js';
 import { sendOrderStatusEmail } from '../utils/orderNotifications.js';
 import { getOrderConfirmationEmail } from '../utils/orderEmailTemplate.js';
@@ -345,7 +346,7 @@ const placeOrder = async (req,res) => {
             const populatedOrder = await orderModel.findById(newOrder._id).populate('userId').populate('items.productId', 'price');
             if (populatedOrder && populatedOrder.userId && populatedOrder.userId.email) {
                 const { subject, html } = await getOrderConfirmationEmail(populatedOrder);
-                await sendEmail(populatedOrder.userId.email, subject, html);
+                if (!notificationsEnabled()) await sendEmail(populatedOrder.userId.email, subject, html);
             }
         } catch (emailError) {
             console.error("Error sending order confirmation email for COD order:", emailError);
@@ -528,7 +529,7 @@ const verifyStripe = async (req,res) => {
                     const populatedOrder = await orderModel.findById(orderId).populate('userId');
                     if (populatedOrder && populatedOrder.userId && populatedOrder.userId.email) {
                         const { subject, html } = await getOrderConfirmationEmail(populatedOrder);
-                        await sendEmail(populatedOrder.userId.email, subject, html);
+                        if (!notificationsEnabled()) await sendEmail(populatedOrder.userId.email, subject, html);
                     }
                 } catch (emailError) {
                     console.error("Error sending order confirmation email for Stripe order:", emailError);
@@ -714,7 +715,7 @@ const verifyRazorpay = async (req,res) => {
                         const populatedOrder = await orderModel.findById(orderInfo.receipt).populate('userId');
                         if (populatedOrder && populatedOrder.userId && populatedOrder.userId.email) {
                             const { subject, html } = await getOrderConfirmationEmail(populatedOrder);
-                            await sendEmail(populatedOrder.userId.email, subject, html);
+                            if (!notificationsEnabled()) await sendEmail(populatedOrder.userId.email, subject, html);
                         }
                     } catch (emailError) {
                         console.error("Error sending order confirmation email for Razorpay order:", emailError);

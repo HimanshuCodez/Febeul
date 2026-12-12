@@ -1,5 +1,6 @@
 import {create} from 'zustand';
 import axios from 'axios';
+import { detachNotificationDevice } from '../../../shared/notificationClient.js';
 
 const useAuthStore = create((set, get) => ({
   token: localStorage.getItem('token') || null,
@@ -361,6 +362,7 @@ const useAuthStore = create((set, get) => ({
   setUnreadTicketsCount: (count) => set({ unreadTicketsCount: count }),
 
   logout: () => {
+    void detachNotificationDevice({ api: import.meta.env.VITE_BACKEND_URL, audience: 'customer', token: get().token });
     localStorage.removeItem('token');
     set({ token: null, user: null, isAuthenticated: false, wishlistCount: 0, cartCount: 0, cartItems: [], unreadTicketsCount: 0 });
   },

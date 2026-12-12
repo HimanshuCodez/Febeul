@@ -13,6 +13,8 @@ import { isOrderTrackingMutation, notifyOrderTrackingChanged } from './utils/ord
 import useAdminTheme from './hooks/useAdminTheme';
 import ThemeToggle from './components/ThemeToggle';
 import useTicketNotifications from './hooks/useTicketNotifications';
+import NotificationCenter from './components/NotificationCenter';
+import { detachNotificationDevice } from '../../shared/notificationClient.js';
 
 // Route-level code splitting: each admin page (and its data fetching) only
 // loads once its route is actually visited, instead of all pages being
@@ -74,6 +76,7 @@ const App = () => {
       return response;
     }, error => {
       if (error.response?.status === 401 && error.config?.headers?.token) {
+        void detachNotificationDevice({ api: import.meta.env.VITE_BACKEND_URL, audience: 'admin', token: error.config.headers.token });
         setToken(''); setRole(''); setPermissions([]); setUserEmail('');
       }
       return Promise.reject(error);
@@ -125,7 +128,7 @@ const App = () => {
             <Route path='*' element={<Login setToken={setToken} setRole={setRole} setUserEmail={setUserEmail} setPermissions={setPermissions} />} />
           </Routes></>
         : <>
-          <Navbar setToken={setToken} setRole={setRole} setUserEmail={setUserEmail} role={role} email={userEmail} setPermissions={setPermissions} theme={theme} onToggleTheme={toggleTheme} />
+          <Navbar setToken={setToken} setRole={setRole} setUserEmail={setUserEmail} role={role} email={userEmail} setPermissions={setPermissions} theme={theme} onToggleTheme={toggleTheme} token={token} canCampaign={isAllowed('/send-mail')} />
           <hr />
           <div className='flex w-full'>
             <Sidebar role={role} permissions={permissions} onNavigate={handleSidebarNavigate} unreadTicketCount={unreadTicketCount} />
@@ -134,6 +137,7 @@ const App = () => {
               : 'w-[70%] mx-auto ml-[max(5vw,25px)] my-8 text-gray-600 text-base'}>
               <Suspense fallback={<PageFallback />}>
               <Routes>
+                <Route path='/notifications' element={<NotificationCenter token={token} mode='page' canCampaign={isAllowed('/send-mail')} />} />
                 {/* Dashboard / Root */}
                 {isAllowed('/') ? (
                    <Route path='/' element={<FebeulDashboard token={token} />} />

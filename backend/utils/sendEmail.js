@@ -1,9 +1,9 @@
 import { Resend } from 'resend';
 
-const resend = new Resend(process.env.RESEND_API_KEY);
-
 const sendEmail = async (to, subject, htmlContent) => {
+    if (!process.env.RESEND_API_KEY) return { success: false, message: 'Email delivery is not configured.' };
     try {
+        const resend = new Resend(process.env.RESEND_API_KEY);
         const { data, error } = await resend.emails.send({
             from: 'noreply@febeul.com', // Using a consistent 'from' address
             to: to,

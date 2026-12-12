@@ -1,8 +1,10 @@
 import orderModel from '../models/orderModel.js';
+import { notificationsEnabled } from '../notifications/outbox.js';
 
 // Claim each notification atomically so repeated webhooks, polling and admin
 // updates cannot send the same event concurrently. Failed sends can be retried.
 const sendOrderEventEmail = async (orderId, type, eligibility) => {
+    if (notificationsEnabled()) return; // The durable outbox owns this delivery.
     const marker = `emailNotifications.${type}`;
     const claimedAt = new Date();
     let claimed;

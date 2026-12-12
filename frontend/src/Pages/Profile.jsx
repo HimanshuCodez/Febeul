@@ -14,6 +14,7 @@ import ScrollToTop from "../components/ScrollToTop";
 import BankAccountFields from "../components/BankAccountFields";
 import useBankAccountForm from "../hooks/useBankAccountForm";
 import SavedUpiDetails from '../components/SavedUpiDetails';
+import NotificationCenter from '../components/NotificationCenter';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -31,6 +32,7 @@ const accountItems = [
   { id: 'addresses', icon: MapPin, label: 'Manage Addresses', description: 'Add or update your delivery addresses' },
   { id: 'bankAccount', icon: Landmark, label: 'Bank Account', description: 'Bank and UPI details for refunds' },
   { id: 'tickets', icon: HelpCircle, label: 'My Tickets', description: 'Get help and check support replies' },
+  { id: 'notifications', icon: Mail, label: 'Notifications', description: 'Updates, history and channel preferences' },
 ];
 
 export default function Profile() {
@@ -90,6 +92,7 @@ export default function Profile() {
       case 'luxeMembership': return <section className={cardStyles}><SectionHeading title="Febeul Luxe Membership" description="Your membership status, benefits and renewal options." /><div className="min-w-0 [&>div]:mb-0"><MembershipStatus user={user} /></div></section>;
       case 'addresses': return <ManageAddresses addresses={addresses} cardStyles={cardStyles} />;
       case 'bankAccount': return <ManageBankAccount user={user} cardStyles={cardStyles} />;
+      case 'notifications': return <NotificationCenter mode="page" />;
       case 'offers': return <section className={cardStyles}><SectionHeading title="Coupons & Offers" description="Find an offer for your next purchase. Eligibility and coupon conditions apply." /><CouponShows /></section>;
       default: return <ProfileInfo user={user} cardStyles={cardStyles} setActiveTab={setActiveTab} />;
     }

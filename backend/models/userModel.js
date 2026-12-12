@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { outboxPlugin } from '../notifications/outbox.js';
 
 const userSchema = new mongoose.Schema({
     name: { type: String }, // Made optional
@@ -69,8 +70,11 @@ const userSchema = new mongoose.Schema({
     lastAppealAt: { type: Date, default: null }
 }, { minimize: false, timestamps: true })
 
+userSchema.plugin(outboxPlugin, { kind: 'user' });
 userSchema.set('toJSON', { transform(_doc, result) {
     for (const key of ['password', 'otp', 'otp_expiry', 'otpPurpose', 'otpAttempts', 'registrationNonce', 'registrationExpires', 'tokenVersion', 'restoredGiftWrapOrders']) delete result[key];
+    delete result.notificationOutbox;
+    delete result.notificationRevision;
     return result;
 } });
 
