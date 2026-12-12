@@ -7,7 +7,7 @@
     "notifications:worker": "node notifications/cli.js",
     "notifications:once": "node notifications/cli.js --once",
     "notifications:indexes": "node notifications/cli.js --indexes",
-    "test:notifications": "node --test tests/notifications.test.js tests/notification-service-worker.test.js",
+    "test:notifications": "node --test tests/notifications.test.js tests/notification-service-worker.test.js tests/notification-indexes.test.js",
     "test:email-templates": "node --test tests/email-templates.test.js",
     "test:coupon-skus": "node --test tests/coupon-skus.test.js",
     "test:gift-offer": "node --test tests/home-gift-offer.test.js",

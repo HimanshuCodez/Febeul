@@ -19,7 +19,7 @@ npm.cmd --prefix backend run notifications:indexes
 npm.cmd --prefix backend start
 ```
 
-`notifications:indexes` is the additive migration: it creates missing notification indexes and the source outbox indexes. It does not delete indexes or rewrite existing orders. It was exercised through model initialization against disposable test databases; it has not been applied to a production database.
+`notifications:indexes` is the additive migration: it creates notification collections and their indexes, plus only the `notificationOutbox.0` index on existing order/user/product/ticket/review collections. It disables automatic index/collection initialization before loading models, so it never rebuilds unrelated account or product constraints such as unique mobile numbers. It does not delete indexes or rewrite customer/business records. The real CLI is tested against disposable databases with duplicate legacy phone numbers, order references and ticket numbers, including repeated runs and notification-index failures. Production rollout uses the existing configured database; do not change its name during this setup.
 
 A persistent Node web service can use the embedded worker (`NOTIFICATION_WORKER_ENABLED=true`). For a separate worker, set `NOTIFICATION_WORKER_ENABLED=false` on the web service and start this process with the same database and backend secrets:
 
@@ -89,13 +89,13 @@ Without provider configuration, jobs record `disabled`, rather than claiming a m
 
 Implementation files:
 
-- `backend/notifications/{outbox,events,models,policy,transport,worker,schedule,routes,cli}.js`.
+- `backend/notifications/{outbox,events,models,policy,transport,worker,schedule,routes,indexes,cli}.js`.
 - Existing `backend/{server.js,package.json,package-lock.json,.env.example}`, five source models, `middleware/adminAuth.js`, `controllers/{orderController,adminController}.js`, `utils/{orderNotifications,sendEmail,sendTemplateEmail,emailTemplates}.js`. The existing email helper now initializes Resend lazily and returns a failed-send result if credentials are missing; this permits bell-only startup without falsely claiming an OTP was sent.
 - `shared/{notifications.js,notificationClient.js,NotificationCenter.js,notifications.css,emailTemplates.js}`.
 - `frontend/src/{App.jsx,Pages/Profile.jsx,components/Navbar.jsx,components/NotificationCenter.jsx,store/authStore.js}`.
 - `admin/src/{App.jsx,components/Navbar.jsx,components/Sidebar.jsx,components/NotificationCenter.jsx,pages/Orders.jsx,pages/ReturnRequests.jsx,pages/Tickets.jsx}`.
 - Both apps' `index.html`, `vercel.json`, `public/{notification-sw.js,manifest.webmanifest,notification-icon.svg}`. Service workers only handle push/session/click events and do not intercept fetches or replace application caching.
-- `backend/tests/{notifications,notification-service-worker}.test.js`, `frontend/playwright.notifications.config.mjs`, `frontend/tests/browser/notifications.spec.mjs`, this runbook.
+- `backend/tests/{notifications,notification-service-worker,notification-indexes}.test.js`, `frontend/playwright.notifications.config.mjs`, `frontend/tests/browser/notifications.spec.mjs`, this runbook.
 
 ## Verification commands
 
@@ -113,6 +113,8 @@ node node_modules/vite/bin/vite.js build --outDir .security-build/notifications 
 ```
 
 Verification passed: 119 backend checks (27 new notification/service-worker checks and 92 existing regression checks); 28 browser checks (5 customer/admin notification, 18 order-aftercare, 5 email-editor); targeted lint; both production builds. All provider calls were intercepted or disabled; databases were disposable. The existing admin `App.jsx` fast-refresh warning (it exports shared constants as well as a component) remains unrelated to notification behavior.
+
+The scoped index-migration fix also passed all 30 checks in `npm.cmd --prefix backend run test:notifications`, including the real CLI with duplicate legacy data, repeat execution, preserved records/indexes, and correctly rejected duplicate notification identities.
 
 ## Remaining configuration and device checks
 
