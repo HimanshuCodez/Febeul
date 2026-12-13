@@ -50,7 +50,7 @@ import FebeulLoader from "./components/Loader";
 import ScrollToTop from "./components/ScrollToTop";
 import BackToTop from "./components/BackToTop";
 import AnalyticsConsent from "./analytics/AnalyticsConsent";
-import NotificationCenter from './components/NotificationCenter';
+import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 
 const AppContent = () => {
   const location = useLocation();
@@ -242,6 +242,7 @@ const AppContent = () => {
 const App = () => {
   return (
     <Router>
+      <AutomaticNotificationPermission />
       <AnalyticsConsent />
       <AppContent />
     </Router>

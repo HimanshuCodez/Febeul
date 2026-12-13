@@ -58,11 +58,15 @@ export function createNotificationCenter(React, createPortal) {
         void load();
       };
       const visible = () => { if (document.visibilityState === 'visible') void load(); };
+      const allowed = event => {
+        if (mode === 'bell' && event.detail?.audience === audience) void beginNotificationSession({ api, audience, token });
+      };
       void load();
       window.addEventListener('febeul-notification-preferences', changed);
+      window.addEventListener('febeul-notification-permission', allowed);
       document.addEventListener('visibilitychange', visible);
       if (mode === 'bell') void beginNotificationSession({ api, audience, token });
-      return () => { active = false; window.removeEventListener('febeul-notification-preferences', changed); document.removeEventListener('visibilitychange', visible); };
+      return () => { active = false; window.removeEventListener('febeul-notification-preferences', changed); window.removeEventListener('febeul-notification-permission', allowed); document.removeEventListener('visibilitychange', visible); };
     }, [request, api, audience, token, mode]);
     useEffect(() => {
       if (mode !== 'bell' || !open) return;

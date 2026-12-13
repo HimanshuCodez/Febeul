@@ -38,6 +38,8 @@ npm.cmd --prefix admin run dev
 
 Both apps still use their existing `VITE_BACKEND_URL`. Bells open History and Settings; `/notifications` is the standalone history route in each app. Profile also links to customer notifications. Admin Sidebar includes Notifications for all authenticated admin/staff accounts, while the server filters their records by current permissions.
 
+Both app roots automatically request native browser notification permission on the first trusted click or Enter/Space activation, including before sign-in. The request stays inside that gesture so browsers can display their own permission popup. Allowed/blocked browsers are not asked again; dismissed requests have a seven-day cooldown. Guests are attached to a push subscription only after signing in. Existing account/device opt-outs remain disabled until explicitly enabled again in Settings. Concurrent permission requests and subscription binding are coalesced. Browser policy may still use quiet permission UI or suppress a prompt; Settings remains available for manual retry. This does not grant marketing/engagement consent.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -91,7 +93,7 @@ Implementation files:
 
 - `backend/notifications/{outbox,events,models,policy,transport,worker,schedule,routes,indexes,cli}.js`.
 - Existing `backend/{server.js,package.json,package-lock.json,.env.example}`, five source models, `middleware/adminAuth.js`, `controllers/{orderController,adminController}.js`, `utils/{orderNotifications,sendEmail,sendTemplateEmail,emailTemplates}.js`. The existing email helper now initializes Resend lazily and returns a failed-send result if credentials are missing; this permits bell-only startup without falsely claiming an OTP was sent.
-- `shared/{notifications.js,notificationClient.js,notificationSound.js,NotificationCenter.js,notifications.css,emailTemplates.js}`.
+- `shared/{notifications.js,notificationClient.js,notificationSound.js,NotificationPermission.js,NotificationCenter.js,notifications.css,emailTemplates.js}`.
 - `frontend/src/{App.jsx,Pages/Profile.jsx,components/Navbar.jsx,components/NotificationCenter.jsx,store/authStore.js}`.
 - `admin/src/{App.jsx,components/Navbar.jsx,components/Sidebar.jsx,components/NotificationCenter.jsx,pages/Orders.jsx,pages/ReturnRequests.jsx,pages/Tickets.jsx}`.
 - Both apps' `index.html`, `vercel.json`, `public/{notification-sw.js,manifest.webmanifest,notification-icon.svg}`. Service workers only handle push/session/click events and do not intercept fetches or replace application caching.
@@ -118,6 +120,8 @@ The scoped index-migration fix also passed all 30 checks in `npm.cmd --prefix ba
 
 The all-admin-notification sound update passed 10 browser checks, including actual browser AudioContext playback, every alert type, immediate preference changes, category filtering, duplicate suppression and blocked audio recovery; 4 service-worker checks; targeted lint; and both production builds. These checks do not verify physical device volume or native OS popup sound.
 
+The automatic permission flow passed 19 notification browser checks and both production builds. Permission decisions and push registration were simulated to cover first-click prompts on both origins, guests allowing before sign-in, automatic account attachment, blocked/dismissed prompts, coalesced requests, and device opt-out during registration. Targeted shared/component lint passed; the admin App retains its existing fast-refresh warning, and frontend App has a preexisting unused typography state lint error.
+
 ## Remaining configuration and device checks
 
 - No real birthday field/promotion workflow exists, so birthday notifications are not scheduled. A catalog entry is reserved; adding a birthday workflow should use the existing coupon service and explicit consent rather than invent dates or coupons.
@@ -130,7 +134,7 @@ The all-admin-notification sound update passed 10 browser checks, including actu
 
 ## Short staging smoke test
 
-1. Configure the isolated database, worker and test-only sender/device settings. Sign in to the storefront with a test buyer and to the admin origin with an authorized test owner. Opt in to browser push with the explicit Settings button on each device; enable optional messages only if desired.
+1. Configure the isolated database, worker and test-only sender/device settings. Allow the automatic browser request after the first interaction on each origin, or use Settings to retry. Sign in to the storefront with a test buyer and to the admin origin with an authorized test owner; granted devices attach automatically. Enable optional messages only if desired.
 2. Place a test COD order (or complete a sandbox verified prepaid payment). Within one worker tick, confirm customer History contains the order update and the owner sees **New order** with an incremented unread count. Confirm the push opens the buyer's own order or the authorized admin order record. Confirm a configured email job is accepted once.
 3. Repeat the same verified payment/courier webhook. Confirm no extra history entry or email job. Mark the customer update read and verify the admin unread count stays independent.
 4. Log out, then sign in as a different buyer on that browser. Verify the prior session's displayed push is cleared and old-account pushes are suppressed. Withdraw optional email consent while a reminder is queued and confirm it cancels at send time.

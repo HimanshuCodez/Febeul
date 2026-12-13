@@ -13,7 +13,7 @@ import { isOrderTrackingMutation, notifyOrderTrackingChanged } from './utils/ord
 import useAdminTheme from './hooks/useAdminTheme';
 import ThemeToggle from './components/ThemeToggle';
 import useTicketNotifications from './hooks/useTicketNotifications';
-import NotificationCenter from './components/NotificationCenter';
+import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 import { detachNotificationDevice } from '../../shared/notificationClient.js';
 
 // Route-level code splitting: each admin page (and its data fetching) only
@@ -119,6 +119,7 @@ const App = () => {
 
   return (
     <div className='admin-app bg-gray-50 min-h-screen'>
+      <AutomaticNotificationPermission />
       <ScrollToTop />
       <ToastContainer theme={theme} />
       <PageRefreshOverlay show={isPageRefreshing} />
