@@ -2,44 +2,67 @@
 // React is supplied by each app, avoiding cross-app React 18/19 duplication.
 import { notificationRequest, bindNotificationDevice, detachNotificationDevice, beginNotificationSession, pushSupported } from './notificationClient.js';
 import { validNotificationLink } from './notifications.js';
+import { createNotificationSound } from './notificationSound.js';
 export function createNotificationCenter(React, createPortal) {
   const { createElement: h, useState, useEffect, useRef, useCallback } = React;
   function Center({ api, audience, token, mode = 'bell', canCampaign = false }) {
     const [open, setOpen] = useState(mode === 'page'), [items, setItems] = useState([]), [unread, setUnread] = useState(0), [next, setNext] = useState(null);
     const [error, setError] = useState(''), [loading, setLoading] = useState(false), [category, setCategory] = useState(''), [settings, setSettings] = useState(null), [tab, setTab] = useState('history'), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [campaigns, setCampaigns] = useState(null);
-    const dialog = useRef(null), seen = useRef(null), sound = useRef(false), interacted = useRef(false), mountedToken = useRef(token);
+    const dialog = useRef(null), seen = useRef(null), sound = useRef(false), interacted = useRef(false), player = useRef(null), mountedToken = useRef(token);
     mountedToken.current = token;
     const request = useCallback((path, body) => notificationRequest(api, audience, token, path, body), [api, audience, token]);
-    const beep = () => {
+    const beep = useCallback(() => {
       if (!interacted.current || !sound.current) return;
-      try { const Audio = window.AudioContext || window.webkitAudioContext; const ctx = new Audio(), oscillator = ctx.createOscillator(), gain = ctx.createGain(); oscillator.connect(gain); gain.connect(ctx.destination); gain.gain.setValueAtTime(.08, ctx.currentTime); gain.gain.exponentialRampToValueAtTime(.001, ctx.currentTime + .25); oscillator.frequency.value = 650; oscillator.start(); oscillator.stop(ctx.currentTime + .25); oscillator.onended = () => void ctx.close(); } catch { /* unsupported or autoplay blocked */ }
-    };
+      player.current?.play();
+    }, []);
     const refresh = useCallback(async () => {
       if (!token || document.visibilityState === 'hidden') return;
       try {
-        const result = await request('/feed' + (category ? `?category=${encodeURIComponent(category)}` : ''));
+        const [result, soundFeed] = await Promise.all([
+          request('/feed' + (category ? `?category=${encodeURIComponent(category)}` : '')),
+          mode === 'bell' && audience === 'admin' && category ? request('/feed') : null,
+        ]);
         if (!Array.isArray(result.items)) throw new Error('Notifications are unavailable. Please try again later.');
         if (mountedToken.current !== token) return;
         setUnread(result.unread); setItems(result.items); setNext(result.next); setError('');
-        if (mode === 'bell' && audience === 'admin' && seen.current && result.items.some(item => item.event === 'admin.order' && !seen.current.has(item._id))) beep();
-        seen.current ||= new Set(); result.items.forEach(item => seen.current.add(item._id));
+        const arrivals = soundFeed?.items || result.items;
+        const hasNew = seen.current && arrivals.some(item => !seen.current.has(item._id));
+        seen.current ||= new Set(); arrivals.forEach(item => seen.current.add(item._id));
+        if (mode === 'bell' && audience === 'admin' && hasNew) beep();
       } catch (issue) { if (mountedToken.current === token) setError(issue.message); }
       finally { if (mountedToken.current === token) setLoading(false); }
-    }, [request, token, audience, category, mode]);
+    }, [request, token, audience, category, mode, beep]);
     useEffect(() => {
       setItems([]); setUnread(0); seen.current = null; setLoading(true);
       void refresh();
       const timer = setInterval(() => void refresh(), 30000), visibility = () => { if (document.visibilityState === 'visible') void refresh(); };
-      const interaction = () => { interacted.current = true; };
+      const interaction = () => {
+        interacted.current = true;
+        // Resume audio during a user gesture; later push/poll callbacks cannot
+        // reliably unlock it under browser autoplay rules.
+        if (mode === 'bell' && audience === 'admin') void (player.current ||= createNotificationSound()).unlock();
+      };
+      const pushed = event => { if (event.data?.type === 'febeul-notification-received' && event.data.audience === audience) void refresh(); };
       document.addEventListener('visibilitychange', visibility); window.addEventListener('pointerdown', interaction); window.addEventListener('keydown', interaction);
-      return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pointerdown', interaction); window.removeEventListener('keydown', interaction); };
-    }, [refresh]);
+      navigator.serviceWorker?.addEventListener('message', pushed);
+      return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pointerdown', interaction); window.removeEventListener('keydown', interaction); navigator.serviceWorker?.removeEventListener('message', pushed); };
+    }, [refresh, audience, mode]);
+    useEffect(() => () => player.current?.close(), []);
     useEffect(() => {
       if (!token) return;
       let active = true;
-      void request('/preferences').then(result => { if (active && result.preferences && Array.isArray(result.categories)) { setSettings(result); sound.current = result.preferences.sound; } }).catch(() => {});
+      const load = () => request('/preferences').then(result => { if (active && result.preferences && Array.isArray(result.categories)) { setSettings(result); sound.current = result.preferences.sound; } }).catch(() => {});
+      const changed = event => {
+        if (event.detail?.audience !== audience) return;
+        if (typeof event.detail.sound === 'boolean') sound.current = event.detail.sound;
+        void load();
+      };
+      const visible = () => { if (document.visibilityState === 'visible') void load(); };
+      void load();
+      window.addEventListener('febeul-notification-preferences', changed);
+      document.addEventListener('visibilitychange', visible);
       if (mode === 'bell') void beginNotificationSession({ api, audience, token });
-      return () => { active = false; };
+      return () => { active = false; window.removeEventListener('febeul-notification-preferences', changed); document.removeEventListener('visibilitychange', visible); };
     }, [request, api, audience, token, mode]);
     useEffect(() => {
       if (mode !== 'bell' || !open) return;
@@ -60,11 +83,24 @@ export function createNotificationCenter(React, createPortal) {
       h('div', { className: 'nf-actions' }, h('button', { type: 'button', disabled: busy || !settings.pushAvailable, onClick: () => act(async () => { await bindNotificationDevice({ api, audience, token, publicKey: settings.publicKey, requestPermission: true }); setNotice('Browser notifications enabled on this device.'); }) }, 'Enable on this device'), h('button', { type: 'button', disabled: busy, onClick: () => act(async () => { await detachNotificationDevice({ api, audience, token, optOut: true }); setNotice('Browser notifications disabled on this device.'); }) }, 'Disable on this device')),
       h('p', { className: 'nf-muted' }, !pushSupported() ? 'Push is unavailable here. On iPhone or iPad, add this site to your Home Screen and open it there.' : window.Notification?.permission === 'denied' ? 'Push is blocked. You can enable it in browser site settings.' : 'Your browser asks for permission only when you select Enable.'),
       audience === 'customer' && h('fieldset', null, h('legend', null, 'Optional messages'), checkbox('Sale and collection emails', 'marketingEmail'), checkbox('Sale and collection push notifications', 'marketingPush'), checkbox('Cart, wishlist and review reminder emails', 'engagementEmail'), checkbox('Cart, wishlist and review push reminders', 'engagementPush'), h('p', { className: 'nf-muted' }, 'Optional messages are limited to two deliveries per day across email and push.')),
-      audience === 'admin' && checkbox('Play a sound for new orders after I interact with this page', 'sound'),
+      audience === 'admin' && h('div', null,
+        checkbox('Play a sound for every new admin notification', 'sound'),
+        h('p', { className: 'nf-muted' }, 'Applies to all notification types while the admin tab is active. Background notification sounds follow your device settings.'),
+        h('button', { type: 'button', disabled: busy, onClick: () => act(async () => {
+          const audio = player.current ||= createNotificationSound();
+          if (!await audio.unlock() || !audio.play()) throw new Error('Sound could not start. Allow sound for this site and try again.');
+          setNotice('Test sound played. Check your device volume if you cannot hear it.');
+        }) }, 'Test sound')),
       h('label', { className: 'nf-label' }, 'Timezone', h('input', { value: settings.preferences.timezone, onChange: event => setPreference('timezone', event.target.value), maxLength: 80 })),
       h('div', { className: 'nf-actions' }, ...[['Quiet hours start', 'quietStart'], ['Quiet hours end', 'quietEnd']].map(([label, key]) => h('label', { className: 'nf-label', key }, label, h('select', { value: settings.preferences[key], onChange: event => setPreference(key, Number(event.target.value)) }, ...Array.from({ length: 24 }, (_, hour) => h('option', { key: hour, value: hour }, `${String(hour).padStart(2, '0')}:00`)))))),
       h('fieldset', null, h('legend', null, 'Categories and channels'), ...settings.categories.map(value => h('div', { className: 'nf-category', key: value }, h('span', null, value), ...['email', 'push'].map(channel => h('label', { key: channel }, h('input', { type: 'checkbox', checked: settings.preferences.categories?.[value]?.[channel] !== false, onChange: event => setPreference('categories', { ...settings.preferences.categories, [value]: { ...settings.preferences.categories?.[value], [channel]: event.target.checked } }) }), channel))))),
-      h('button', { type: 'button', disabled: busy, className: 'nf-primary', onClick: () => act(async () => { await request('/preferences', settings.preferences); sound.current = settings.preferences.sound; setNotice('Notification preferences saved.'); }) }, busy ? 'Saving…' : 'Save preferences'));
+      h('button', { type: 'button', disabled: busy, className: 'nf-primary', onClick: () => act(async () => {
+        await request('/preferences', settings.preferences);
+        if (localStorage.getItem('token') !== token) return;
+        sound.current = settings.preferences.sound;
+        window.dispatchEvent(new CustomEvent('febeul-notification-preferences', { detail: { audience, sound: settings.preferences.sound } }));
+        setNotice('Notification preferences saved.');
+      }) }, busy ? 'Saving…' : 'Save preferences'));
     const campaignPanel = canCampaign && h('div', { className: 'nf-settings' }, h('h3', null, 'Campaigns'), h('p', null, 'Compose branded emails in Email Marketing. Queued campaigns send only to opted-in customers.'), h('a', { href: '/send-mail' }, 'Open email composer'), h('button', { type: 'button', onClick: () => act(async () => setCampaigns(await request('/campaigns'))) }, 'Refresh delivery report'), campaigns && h('ul', { className: 'nf-list' }, ...campaigns.campaigns.map(campaign => {
       const reports = campaigns.report.filter(row => row._id.campaignId === campaign._id), accepted = reports.filter(row => row._id.status === 'accepted').reduce((sum, row) => sum + row.count, 0), clicked = reports.reduce((sum, row) => sum + row.clicks, 0);
       return h('li', { key: campaign._id }, h('strong', null, `${campaign.kind} · ${campaign.segment}`), h('p', null, `${campaign.status} · ${accepted} provider-accepted · ${clicked} clicked`));

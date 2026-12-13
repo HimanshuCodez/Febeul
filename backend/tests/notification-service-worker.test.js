@@ -4,13 +4,13 @@ import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 const script = readFileSync(new URL('../../frontend/public/notification-sw.js', import.meta.url), 'utf8');
 function worker() {
-  const handlers = {}, cache = new Map(), shown = [], opened = [], clicks = [];
-  const self = { location: { origin: 'https://shop.example.test' }, addEventListener: (name, fn) => { handlers[name] = fn; }, skipWaiting() {}, clients: { claim() {}, async matchAll() { return []; }, async openWindow(url) { opened.push(url); } }, registration: { async getNotifications() { return shown; }, async showNotification(title, options) { shown.push({ title, ...options, close() { this.closed = true; } }); } } };
+  const handlers = {}, cache = new Map(), shown = [], opened = [], clicks = [], clients = [];
+  const self = { location: { origin: 'https://shop.example.test' }, addEventListener: (name, fn) => { handlers[name] = fn; }, skipWaiting() {}, clients: { claim() {}, async matchAll() { return clients; }, async openWindow(url) { opened.push(url); } }, registration: { async getNotifications() { return shown; }, async showNotification(title, options) { shown.push({ title, ...options, close() { this.closed = true; } }); } } };
   vm.runInNewContext(script, { self, URL, Response, caches: { async open() { return { async match(key) { return cache.get(key)?.clone(); }, async put(key, response) { cache.set(key, response.clone()); } }; } }, async fetch(url) { clicks.push(url); } });
   const trigger = async (name, event) => { const pending = []; handlers[name]({ ...event, waitUntil(promise) { pending.push(promise); } }); await Promise.all(pending); };
   const bind = value => trigger('message', { source: { url: self.location.origin + '/profile' }, data: { type: 'febeul-notification-session', audience: 'customer', binding: value } });
   const push = data => trigger('push', { data: { json: () => data } });
-  return { bind, push, trigger, shown, opened, clicks };
+  return { bind, push, trigger, shown, opened, clicks, clients };
 }
 const payload = { audience: 'customer', binding: 'session-a', body: 'Your order has an update.', link: '/order-detail/650000000000000000000011', tag: 'local-test', api: 'https://api.example.test', clickToken: 'scoped-token' };
 test('service worker suppresses old account pushes and clears already displayed notifications on logout or switching', async () => {
@@ -34,4 +34,16 @@ test('service worker accepts only same-origin allowlisted destinations and recor
 test('admin and storefront service workers stay identical and never intercept application fetches', () => {
   assert.equal(readFileSync(new URL('../../admin/public/notification-sw.js', import.meta.url), 'utf8'), script);
   assert.doesNotMatch(script, /addEventListener\(['"]fetch/);
+});
+
+test('accepted pushes request normal notification sound and immediately notify open app windows', async () => {
+  const app = worker(), messages = [];
+  app.clients.push({ postMessage: message => messages.push({ ...message }) });
+  await app.bind('session-a');
+  await app.push(payload);
+  assert.equal(app.shown[0].silent, false);
+  assert.deepEqual(messages, [{ type: 'febeul-notification-received', audience: 'customer' }]);
+  await app.bind('session-b');
+  await app.push(payload);
+  assert.equal(messages.length, 1, 'an old account push cannot refresh the new session');
 });

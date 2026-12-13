@@ -22,7 +22,9 @@ function safeLink(link, audience) {
 self.addEventListener('push', event => event.waitUntil((async () => {
   let data; try { data = event.data.json(); } catch { return; }
   if (!['customer', 'admin'].includes(data.audience) || !data.binding || await binding(data.audience) !== data.binding || !safeLink(data.link, data.audience)) return;
-  await self.registration.showNotification(data.audience === 'admin' ? 'Febeul Admin' : 'Febeul', { body: String(data.body || 'You have a new update.').slice(0, 240), tag: data.tag, data });
+  await self.registration.showNotification(data.audience === 'admin' ? 'Febeul Admin' : 'Febeul', { body: String(data.body || 'You have a new update.').slice(0, 240), tag: data.tag, silent: false, data });
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: 'febeul-notification-received', audience: data.audience });
 })()));
 self.addEventListener('notificationclick', event => {
   const data = event.notification.data; event.notification.close();

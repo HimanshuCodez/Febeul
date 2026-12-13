@@ -6,8 +6,15 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24 } 
   const state = { calls: [], errors: [], fail: false, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: structuredClone(prefs), admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [] };
   await context.addInitScript(({ signedIn, role }) => {
     if (signedIn && !localStorage.getItem('notification-test-logout')) { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', role); localStorage.setItem('userEmail', 'owner@notification.test'); localStorage.setItem('permissions', JSON.stringify(role === 'staff' ? ['/tickets'] : [])); }
-    window.__sounds = 0; window.__permissionRequests = 0;
-    window.AudioContext = class { constructor() { window.__sounds++; this.currentTime = 0; this.destination = {}; } createOscillator() { return { connect() {}, frequency: {}, start() {}, stop() {} }; } createGain() { return { connect() {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } }; } close() {} };
+    window.__sounds = 0; window.__permissionRequests = 0; window.__audioResumes = 0;
+    window.__NativeAudioContext = window.AudioContext;
+    window.AudioContext = class {
+      constructor() { this.state = 'suspended'; this.currentTime = 0; this.destination = {}; }
+      async resume() { window.__audioResumes++; this.state = 'running'; }
+      createOscillator() { return { connect() {}, disconnect() {}, frequency: {}, start() { window.__sounds++; }, stop() { queueMicrotask(() => this.onended?.()); } }; }
+      createGain() { return { connect() {}, disconnect() {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } }; }
+      async close() { this.state = 'closed'; }
+    };
     Object.defineProperty(window, 'Notification', { configurable: true, value: class { static permission = 'default'; static async requestPermission() { window.__permissionRequests++; return 'denied'; } } });
   }, { signedIn, role });
   context.on('page', page => page.on('pageerror', error => state.errors.push(error.message)));
@@ -121,4 +128,104 @@ test('admin logout detaches the current device and staff do not receive campaign
   await page.getByRole('button', { name: 'Logout', exact: true }).click();
   await expect.poll(() => state.calls.filter(call => call.path.endsWith('/admin/detach')).length).toBe(1);
   expect(await page.evaluate(() => localStorage.getItem('token'))).toBe(''); expect(state.errors).toEqual([]);
+});
+
+test('every new admin notification type sounds once and push refreshes without waiting for the poll', async ({ page, context }) => {
+  const state = await mockApp(context);
+  await page.goto(admin + '/notifications');
+  const center = page.getByRole('region', { name: 'Admin notifications', exact: true });
+  await expect(center.getByRole('listitem')).toHaveCount(2);
+  expect(await page.evaluate(() => window.__sounds)).toBe(0);
+  await center.getByRole('button', { name: 'History', exact: true }).click();
+  expect(await page.evaluate(() => window.__audioResumes)).toBeGreaterThan(0);
+  const events = ['admin.stock.low', 'admin.message', 'admin.refund', 'admin.critical', 'admin.review.low', 'admin.digest', 'admin.test', 'admin.order'];
+  for (const [index, event] of events.entries()) {
+    state.admin.unshift(item(100 + index, event));
+    await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+    await expect(center.getByRole('listitem')).toHaveCount(3 + index);
+    await expect.poll(() => page.evaluate(() => window.__sounds)).toBe(index + 1);
+  }
+  await page.evaluate(() => {
+    navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } }));
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForTimeout(150);
+  expect(await page.evaluate(() => window.__sounds)).toBe(events.length);
+  expect(state.errors).toEqual([]);
+});
+
+test('saving sound settings updates the navbar immediately and respects muting for every event', async ({ page, context }) => {
+  const state = await mockApp(context); state.preferences.admin.sound = false;
+  await page.goto(admin + '/notifications');
+  const center = page.getByRole('region', { name: 'Admin notifications', exact: true });
+  await expect(center.getByRole('listitem')).toHaveCount(2);
+  await center.getByRole('button', { name: 'Settings', exact: true }).click();
+  const sound = center.getByRole('checkbox', { name: 'Play a sound for every new admin notification', exact: true });
+  await sound.check();
+  await center.getByRole('button', { name: 'Save preferences', exact: true }).click();
+  await expect(center.getByRole('status')).toContainText('saved');
+  state.admin.unshift(item(101, 'admin.message'));
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+  await expect.poll(() => page.evaluate(() => window.__sounds)).toBe(1);
+  await sound.uncheck();
+  await center.getByRole('button', { name: 'Save preferences', exact: true }).click();
+  await expect(center.getByRole('status')).toContainText('saved');
+  state.admin.unshift(item(102, 'admin.refund'));
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+  await expect(page.locator('.nf-bell')).toHaveAttribute('aria-label', 'Notifications, 4 unread');
+  expect(await page.evaluate(() => window.__sounds)).toBe(1);
+  await center.getByRole('button', { name: 'Test sound', exact: true }).click();
+  await expect(center.getByRole('status')).toContainText('Test sound played');
+  expect(await page.evaluate(() => window.__sounds)).toBe(2);
+  expect(state.preferences.admin.sound).toBe(false);
+  expect(state.errors).toEqual([]);
+});
+
+test('Test sound unlocks and plays through the real browser AudioContext', async ({ page, context }) => {
+  const state = await mockApp(context);
+  await page.goto(admin + '/notifications');
+  const center = page.getByRole('region', { name: 'Admin notifications', exact: true });
+  await center.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.evaluate(() => {
+    const Native = window.__NativeAudioContext;
+    window.AudioContext = class extends Native {
+      constructor(...args) { super(...args); window.__realAudioContext = this; }
+    };
+  });
+  await center.getByRole('button', { name: 'Test sound', exact: true }).click();
+  await expect(center.getByRole('status')).toContainText('Test sound played');
+  expect(await page.evaluate(() => window.__realAudioContext.state)).toBe('running');
+  expect(state.errors).toEqual([]);
+});
+
+test('blocked audio gives a useful error and releases the Test sound button', async ({ page, context }) => {
+  const state = await mockApp(context);
+  await page.goto(admin + '/notifications');
+  const center = page.getByRole('region', { name: 'Admin notifications', exact: true });
+  await center.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.evaluate(() => {
+    const Audio = window.AudioContext;
+    window.AudioContext = class extends Audio { resume() { return new Promise(() => {}); } };
+  });
+  await center.getByRole('button', { name: 'Test sound', exact: true }).click();
+  await expect(center.getByRole('alert')).toContainText('Allow sound for this site');
+  await expect(center.getByRole('button', { name: 'Test sound', exact: true })).toBeEnabled();
+  expect(await page.evaluate(() => window.__sounds)).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('a category filter does not silence new notifications from other categories', async ({ page, context }) => {
+  const state = await mockApp(context);
+  await page.goto(admin + '/notifications');
+  await expect(page.getByRole('region', { name: 'Admin notifications', exact: true }).getByRole('listitem')).toHaveCount(2);
+  await page.locator('.nf-bell').click();
+  const dialog = page.getByRole('dialog', { name: 'Notifications', exact: true });
+  await dialog.getByLabel('Category', { exact: false }).selectOption('stock');
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  state.admin.unshift(item(200, 'admin.message'));
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+  await expect(page.locator('.nf-bell')).toHaveAttribute('aria-label', 'Notifications, 3 unread');
+  await expect.poll(() => page.evaluate(() => window.__sounds)).toBe(1);
+  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  expect(state.errors).toEqual([]);
 });
