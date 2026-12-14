@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { useEffect, useRef, useState, Suspense, lazy } from 'react'
+import { useCallback, useEffect, useRef, useState, Suspense, lazy } from 'react'
 import Navbar from './components/Navbar'
 import Sidebar from './components/Sidebar'
 import ScrollToTop from './components/ScrollToTop'
@@ -14,7 +14,8 @@ import useAdminTheme from './hooks/useAdminTheme';
 import ThemeToggle from './components/ThemeToggle';
 import useTicketNotifications from './hooks/useTicketNotifications';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
-import { detachNotificationDevice } from '../../shared/notificationClient.js';
+import { detachNotificationDevice, notificationRequest } from '../../shared/notificationClient.js';
+import { ADMIN_NOTIFICATION_PAGES } from '../../shared/notifications.js';
 
 // Route-level code splitting: each admin page (and its data fetching) only
 // loads once its route is actually visited, instead of all pages being
@@ -69,6 +70,13 @@ const App = () => {
   const [role, setRole] = useState(localStorage.getItem('role')?localStorage.getItem('role'):'');
   const [userEmail, setUserEmail] = useState(localStorage.getItem('userEmail')?localStorage.getItem('userEmail'):'');
   const [permissions, setPermissions] = useState(JSON.parse(localStorage.getItem('permissions') || '[]'));
+  const [notificationSummary, setNotificationSummary] = useState({ token: '', unread: 0, unreadByPage: {} });
+  const notificationToken = useRef(token);
+  notificationToken.current = token;
+  const updateNotificationCounts = useCallback(summary => {
+    if (summary.token === notificationToken.current) setNotificationSummary(summary);
+  }, []);
+  const notificationCounts = notificationSummary.token === token ? { ...notificationSummary.unreadByPage, '/notifications': notificationSummary.unread } : {};
 
   useEffect(() => {
     const id = axios.interceptors.response.use(response => {
@@ -109,6 +117,12 @@ const App = () => {
   };
 
   const { counts: ticketUnreadCounts, total: unreadTicketCount, refresh: refreshTicketUnreadCounts } = useTicketNotifications(token, isAllowed('/tickets'));
+  const canReadPageNotifications = isAllowed(location.pathname);
+  useEffect(() => {
+    const page = location.pathname;
+    if (!token || !canReadPageNotifications || page === '/notifications' || !ADMIN_NOTIFICATION_PAGES.includes(page)) return;
+    void notificationRequest(backendUrl, 'admin', token, '/read-page', { page }).catch(() => {});
+  }, [token, canReadPageNotifications, location.pathname, location.key, refreshNonce]);
 
   useEffect(()=>{
     localStorage.setItem('token',token)
@@ -129,16 +143,16 @@ const App = () => {
             <Route path='*' element={<Login setToken={setToken} setRole={setRole} setUserEmail={setUserEmail} setPermissions={setPermissions} />} />
           </Routes></>
         : <>
-          <Navbar setToken={setToken} setRole={setRole} setUserEmail={setUserEmail} role={role} email={userEmail} setPermissions={setPermissions} theme={theme} onToggleTheme={toggleTheme} token={token} canCampaign={isAllowed('/send-mail')} />
+          <Navbar setToken={setToken} setRole={setRole} setUserEmail={setUserEmail} role={role} email={userEmail} setPermissions={setPermissions} theme={theme} onToggleTheme={toggleTheme} token={token} canCampaign={isAllowed('/send-mail')} onNotificationCounts={updateNotificationCounts} />
           <hr />
           <div className='flex w-full'>
-            <Sidebar role={role} permissions={permissions} onNavigate={handleSidebarNavigate} unreadTicketCount={unreadTicketCount} />
+            <Sidebar role={role} permissions={permissions} onNavigate={handleSidebarNavigate} unreadTicketCount={unreadTicketCount} notificationCounts={notificationCounts} />
             <div key={`${location.pathname}-${refreshNonce}`} className={((['/', '/allusers', '/add', '/list', '/tickets', '/orders', '/reviews', '/user-tracking', '/coupons', '/send-mail'].includes(location.pathname) && isAllowed(location.pathname)) || (['/home-gift-offer', '/luxe-popup'].includes(location.pathname) && isAllowed('/cms')) || (location.pathname.startsWith('/update/') && isAllowed('/update')))
               ? 'min-w-0 flex-1 px-3 py-5 sm:px-6 lg:px-8 lg:py-8 text-gray-600 text-base'
               : 'w-[70%] mx-auto ml-[max(5vw,25px)] my-8 text-gray-600 text-base'}>
               <Suspense fallback={<PageFallback />}>
               <Routes>
-                <Route path='/notifications' element={<NotificationCenter token={token} mode='page' canCampaign={isAllowed('/send-mail')} />} />
+                <Route path='/notifications' element={<NotificationCenter token={token} mode='page' canCampaign={isAllowed('/send-mail')} onCountsChange={updateNotificationCounts} />} />
                 {/* Dashboard / Root */}
                 {isAllowed('/') ? (
                    <Route path='/' element={<FebeulDashboard token={token} />} />

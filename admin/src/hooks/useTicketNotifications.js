@@ -24,15 +24,18 @@ export default function useTicketNotifications(token, enabled) {
     const refreshWhenVisible = () => {
       if (document.visibilityState !== 'hidden') refresh();
     };
+    const pushed = event => { if (event.data?.type === 'febeul-notification-received' && event.data.audience === 'admin') refreshWhenVisible(); };
     refresh();
     const interval = setInterval(refreshWhenVisible, 15000);
     window.addEventListener('focus', refreshWhenVisible);
     document.addEventListener('visibilitychange', refreshWhenVisible);
+    navigator.serviceWorker?.addEventListener('message', pushed);
     return () => {
       requestVersion.current += 1;
       clearInterval(interval);
       window.removeEventListener('focus', refreshWhenVisible);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
+      navigator.serviceWorker?.removeEventListener('message', pushed);
     };
   }, [token, enabled, refresh]);
 

@@ -1,10 +1,6 @@
-const UnreadTicketBadge = ({ count, className = '' }) => count > 0 ? (
-  <span
-    aria-label={`${count} unread customer messages`}
-    className={`inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-pink-500 px-1.5 text-[12px] font-semibold leading-none text-white ${className}`}
-  >
-    {count}
-  </span>
-) : null;
+/* eslint-disable react/prop-types -- Ticket counts are supplied by the admin shell. */
+import UnreadCountBadge from './UnreadCountBadge';
+
+const UnreadTicketBadge = ({ count, className = '' }) => <UnreadCountBadge count={count} className={className} label="unread customer messages" />;
 
 export default UnreadTicketBadge;

@@ -1,9 +1,10 @@
 import { test, expect } from '@playwright/test';
 const shop = 'http://127.0.0.1:5177', admin = 'http://127.0.0.1:5178';
-const item = (index, event = 'order.placed') => ({ _id: String(index).padStart(24, '0'), event, category: event.startsWith('admin.stock') ? 'stock' : 'orders', priority: 'high', title: event === 'admin.order' ? 'New order' : `Order update ${index}`, body: 'Your order has an update. Sign in for details.', link: '/order-detail/650000000000000000000011', createdAt: new Date(Date.now() - index * 60000).toISOString() });
+const adminPage = event => event.startsWith('admin.stock') ? '/list' : event === 'admin.message' ? '/tickets' : event.startsWith('admin.review') ? '/reviews' : /admin\.(refund|return|critical|lost)/.test(event) ? '/return-requests' : event === 'admin.test' ? '/notifications' : event === 'admin.digest' ? '/' : '/orders';
+const item = (index, event = 'order.placed') => ({ _id: String(index).padStart(24, '0'), event, category: event.startsWith('admin.stock') ? 'stock' : 'orders', priority: 'high', title: event === 'admin.order' ? 'New order' : `Order update ${index}`, body: 'Your order has an update. Sign in for details.', link: event.startsWith('admin.') ? adminPage(event) : '/order-detail/650000000000000000000011', createdAt: new Date(Date.now() - index * 60000).toISOString() });
 const prefs = { marketingEmail: false, marketingPush: false, engagementEmail: false, engagementPush: false, sound: false, categories: {}, timezone: 'Asia/Kolkata', quietStart: 21, quietEnd: 9 };
 async function mockApp(context, { signedIn = true, role = 'admin', count = 24, permission = 'default', decision = 'denied', holdSubscribe = false } = {}) {
-  const state = { calls: [], errors: [], fail: false, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: structuredClone(prefs), admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [] };
+  const state = { calls: [], errors: [], fail: false, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: structuredClone(prefs), admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [], ticketCounts: {} };
   await context.addInitScript(({ signedIn, role, permission, decision, holdSubscribe }) => {
     if (signedIn && !localStorage.getItem('notification-test-logout')) { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', role); localStorage.setItem('userEmail', 'owner@notification.test'); localStorage.setItem('permissions', JSON.stringify(role === 'staff' ? ['/tickets'] : [])); }
     window.__sounds = 0; window.__permissionRequests = 0; window.__audioResumes = 0;
@@ -50,9 +51,19 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
         const [, audience, path] = match;
         if (path === '/feed') {
           if (state.fail) return route.fulfill({ status: 503, json: { success: false, message: 'Notifications temporarily unavailable.' } });
-          let rows = state[audience].filter(row => !url.searchParams.get('category') || row.category === url.searchParams.get('category'));
+          const visible = audience === 'admin' && role === 'staff' ? state.admin.filter(row => row.link.split('?')[0] === '/tickets') : state[audience];
+          let rows = visible.filter(row => !url.searchParams.get('category') || row.category === url.searchParams.get('category'));
           const before = url.searchParams.get('before'); if (before) rows = rows.slice(rows.findIndex(row => row._id === before) + 1);
-          return route.fulfill({ json: { success: true, items: rows.slice(0, 20), unread: state[audience].filter(row => !row.readAt).length, next: rows.length > 20 ? rows[19]._id : null } });
+          const unread = visible.filter(row => !row.readAt);
+          const unreadByPage = {};
+          for (const row of unread) { const page = row.link.split('?')[0]; unreadByPage[page] = (unreadByPage[page] || 0) + 1; }
+          return route.fulfill({ json: { success: true, items: rows.slice(0, 20), unread: unread.length, ...(audience === 'admin' ? { unreadByPage } : {}), next: rows.length > 20 ? rows[19]._id : null } });
+        }
+        if (path === '/read-page') {
+          if (role === 'staff' && body.page !== '/tickets') return route.fulfill({ status: 403, json: { success: false, message: 'Access denied.' } });
+          let updated = 0;
+          state.admin.forEach(row => { if (!row.readAt && row.link.split('?')[0] === body.page && new Date(row.createdAt) <= new Date()) { row.readAt = new Date().toISOString(); updated++; } });
+          return route.fulfill({ json: { success: true, updated } });
         }
         if (path === '/read') { state[audience].forEach(row => { if (body.all || row._id === body.id) row.readAt = new Date().toISOString(); }); return route.fulfill({ json: { success: true } }); }
         if (path === '/preferences') {
@@ -64,6 +75,7 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
         return route.fulfill({ json: { success: true } });
       }
       if (url.pathname === '/api/user/profile') return route.fulfill({ json: { success: true, user: { _id: '650000000000000000000001', name: 'Test Buyer', email: 'buyer@notification.test', addresses: [] } } });
+      if (url.pathname === '/api/ticket/admin-unread') return route.fulfill({ json: { success: true, counts: state.ticketCounts } });
       if (url.pathname === '/api/user/auth-config') return route.fulfill({ json: { success: true, turnstile: { enabled: false, siteKey: null } } });
       if (url.pathname === '/api/analytics/config') return route.fulfill({ json: { success: true, enabled: false } });
       return route.fulfill({ json: { success: true, content: null, products: [], cartItems: [], wishlist: [], orders: [], returns: [], coupons: [], tickets: [], messages: [] } });
@@ -354,5 +366,76 @@ test('disabling a device while automatic registration is pending cancels the sub
   await page.waitForTimeout(100);
   expect(state.subscriptions).toHaveLength(0);
   expect(await page.evaluate(() => localStorage.getItem('febeul-push:admin:unknown'))).toBe('disabled');
+  expect(state.errors).toEqual([]);
+});
+
+test('sidebar badges show activity by destination, inventory totals, ticket replies, search and collapsed counts', async ({ page, context }) => {
+  const state = await mockApp(context);
+  state.admin = [item(301, 'admin.order'), item(302, 'admin.order'), item(303, 'admin.stock.low'), item(304, 'admin.return'), { ...item(305, 'admin.refund'), link: '/refund-requests' }, item(306, 'admin.review.low'), item(307, 'admin.message'), item(308, 'admin.test')];
+  state.ticketCounts = { ticket: 3 };
+  await page.goto(admin + '/notifications');
+  const sidebar = page.locator('.admin-sidebar-shell:visible');
+  await expect(sidebar.getByRole('link', { name: 'Orders, 2 unread updates', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Returns, 1 unread updates', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Refunds, 1 unread updates', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Reviews, 1 unread updates', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Tickets, 3 unread customer messages', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Notifications, 8 unread updates', exact: true })).toBeVisible();
+  await sidebar.getByRole('button', { name: 'Inventory, 1 unread updates', exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'List Items, 1 unread updates', exact: true })).toBeVisible();
+  await sidebar.getByPlaceholder('Search menu...').fill('Orders');
+  await expect(sidebar.getByRole('link', { name: 'Orders, 2 unread updates', exact: true })).toBeVisible();
+  await sidebar.getByRole('button', { name: 'Clear search' }).click();
+  await sidebar.getByTitle('Collapse sidebar', { exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'Orders, 2 unread updates', exact: true })).toHaveAttribute('title', 'Orders, 2 unread updates');
+  expect(state.errors).toEqual([]);
+});
+
+test('sidebar counts update on new orders and clear when opening or revisiting the orders page', async ({ page, context }) => {
+  const state = await mockApp(context);
+  await page.goto(admin + '/notifications');
+  const sidebar = page.locator('.admin-sidebar-shell:visible');
+  await expect(sidebar.getByRole('link', { name: 'Orders, 1 unread updates', exact: true })).toBeVisible();
+  state.admin.unshift(item(401, 'admin.order'));
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+  await sidebar.getByRole('link', { name: 'Orders, 2 unread updates', exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Notifications, 1 unread updates', exact: true })).toBeVisible();
+  await expect(page.locator('.nf-bell')).toHaveAttribute('aria-label', 'Notifications, 1 unread');
+  state.admin.unshift(item(402, 'admin.order'));
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+  await sidebar.getByRole('link', { name: 'Orders, 1 unread updates', exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
+  expect(state.calls.filter(call => call.path.endsWith('/admin/read-page') && call.body.page === '/orders').length).toBeGreaterThanOrEqual(2);
+  expect(state.errors).toEqual([]);
+});
+
+test('marking notification history read updates sidebar badges without clearing unread ticket messages', async ({ page, context }) => {
+  const state = await mockApp(context); state.ticketCounts = { ticket: 2 };
+  await page.goto(admin + '/notifications');
+  const sidebar = page.locator('.admin-sidebar-shell:visible');
+  await expect(sidebar.getByRole('link', { name: 'Notifications, 2 unread updates', exact: true })).toBeVisible();
+  await page.getByRole('region', { name: 'Admin notifications', exact: true }).getByRole('button', { name: 'Mark all as read', exact: true }).click();
+  await expect(sidebar.getByRole('link', { name: 'Notifications', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Orders', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Tickets, 2 unread customer messages', exact: true })).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
+
+test('mobile staff sidebar shows only permitted activity and refreshes ticket badges on push', async ({ page, context }) => {
+  const state = await mockApp(context, { role: 'staff' });
+  state.admin = [item(501, 'admin.order'), item(502, 'admin.message')]; state.ticketCounts = { ticket: 2 };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(admin + '/notifications');
+  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  const sidebar = page.locator('.admin-sidebar-shell[aria-hidden="false"]');
+  await expect(sidebar.getByRole('link', { name: 'Notifications, 1 unread updates', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Tickets, 2 unread customer messages', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: /^Orders/ })).toHaveCount(0);
+  await expect(sidebar.getByRole('button', { name: /^Inventory/ })).toHaveCount(0);
+  state.admin.unshift(item(503, 'admin.message')); state.ticketCounts.ticket = 3;
+  await page.evaluate(() => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: { type: 'febeul-notification-received', audience: 'admin' } })));
+  await expect(sidebar.getByRole('link', { name: 'Notifications, 2 unread updates', exact: true })).toBeVisible();
+  await expect(sidebar.getByRole('link', { name: 'Tickets, 3 unread customer messages', exact: true })).toBeVisible();
   expect(state.errors).toEqual([]);
 });

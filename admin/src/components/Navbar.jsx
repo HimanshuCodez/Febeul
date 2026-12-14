@@ -3,7 +3,7 @@ import ThemeToggle from './ThemeToggle'
 import NotificationCenter from './NotificationCenter';
 import { detachNotificationDevice } from '../../../shared/notificationClient.js';
 
-const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, theme, onToggleTheme, token, canCampaign}) => {
+const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, theme, onToggleTheme, token, canCampaign, onNotificationCounts}) => {
   return (
     <div className='admin-navbar flex items-center bg-black justify-between py-2 px-4 sm:px-6 lg:px-8'>
         <img 
@@ -12,7 +12,7 @@ const Navbar = ({setToken, setRole, setUserEmail, setPermissions, role, email, t
             alt="Logo" 
         />
         <div className='flex items-center gap-2 sm:gap-4'>
-            <NotificationCenter token={token} canCampaign={canCampaign} />
+            <NotificationCenter token={token} canCampaign={canCampaign} onCountsChange={onNotificationCounts} />
             <ThemeToggle theme={theme} onToggle={onToggleTheme} />
             <div className='flex flex-col items-end'>
                 <p className='hidden sm:block text-white font-medium'>

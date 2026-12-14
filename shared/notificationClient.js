@@ -2,6 +2,7 @@ export async function notificationRequest(api, audience, token, path, body) {
   const response = await fetch(`${api}/api/notifications/${audience}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { token, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const data = await response.json();
   if (!response.ok || !data.success) { const error = new Error(data.message || 'Could not load notifications. Please try again.'); error.code = data.code; throw error; }
+  if (audience === 'admin' && ['/read', '/read-page'].includes(path)) window.dispatchEvent(new Event('febeul-admin-notifications-changed'));
   return data;
 }
 const device = () => {

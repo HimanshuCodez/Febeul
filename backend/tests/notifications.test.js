@@ -129,6 +129,74 @@ test('device subscriptions switch accounts without exposing endpoints or keys, d
   assert.equal((await subscribe(buyer, 'customer', 'https://example.test/private')).status, 400);
 });
 
+test('admin page counts cover all unread history and remain independent of feed filters and pagination', async () => {
+  const recipient = String(owner._id), createdAt = new Date(Date.now() - 60000);
+  const row = (key, link, extra = {}) => ({ recipient, audience: 'admin', eventKey: key, event: 'admin.order', category: 'orders', permission: '/orders', title: 'Activity update', body: 'Review this activity.', link, createdAt, ...extra });
+  await models.Notification.insertMany([
+    ...Array.from({ length: 26 }, (_, index) => row(`order-${index}`, `/orders?record=${new mongoose.Types.ObjectId()}`)),
+    ...Array.from({ length: 3 }, (_, index) => row(`stock-${index}`, '/list', { category: 'stock', permission: '/list' })),
+    row('return-1', '/return-requests?record=650000000000000000000011', { permission: '/return-requests' }),
+    row('return-2', '/return-requests', { permission: '/return-requests' }),
+    row('refund-1', '/refund-requests', { permission: '/refund-requests' }),
+    row('review-1', '/reviews', { permission: '/reviews' }), row('review-2', '/reviews', { permission: '/reviews' }),
+    row('ticket-1', '/tickets', { permission: '/tickets' }), row('test-1', '/notifications'),
+    row('already-read', '/orders', { readAt: createdAt }),
+    row('other-admin', '/orders', { recipient: String(other._id) }),
+    row('customer-record', '/orders', { audience: 'customer' }),
+  ]);
+  const feed = await request('admin', '/feed', undefined, owner);
+  assert.equal(feed.status, 200);
+  assert.equal(feed.data.items.length, 20);
+  assert.equal(feed.data.unread, 36);
+  assert.deepEqual(feed.data.unreadByPage, { '/orders': 26, '/list': 3, '/return-requests': 2, '/refund-requests': 1, '/reviews': 2, '/tickets': 1, '/notifications': 1 });
+  const filtered = await request('admin', '/feed?category=stock', undefined, owner);
+  assert.equal(filtered.data.items.length, 3);
+  assert.deepEqual(filtered.data.unreadByPage, feed.data.unreadByPage);
+  const next = await request('admin', `/feed?before=${feed.data.next}`, undefined, owner);
+  assert.deepEqual(next.data.unreadByPage, feed.data.unreadByPage);
+  assert.equal((await request('admin', '/feed', undefined, null)).status, 401);
+});
+
+test('opening an activity page marks only that admin page read and preserves later arrivals and other audiences', async () => {
+  const recipient = String(owner._id), createdAt = new Date(Date.now() - 60000);
+  const row = (eventKey, link, extra = {}) => ({ recipient, audience: 'admin', eventKey, event: 'admin.order', permission: '/orders', category: 'orders', link, createdAt, ...extra });
+  const [order, stock, later, someoneElse, customerRecord] = await models.Notification.insertMany([
+    row('page-order', '/orders?record=650000000000000000000011'),
+    row('page-stock', '/list', { permission: '/list' }),
+    row('later-order', '/orders', { createdAt: new Date(Date.now() + 60000) }),
+    row('other-owner', '/orders', { recipient: String(other._id) }),
+    row('customer-audience', '/orders', { audience: 'customer' }),
+  ]);
+  for (const page of ['/notifications', '/orders/anything', 'https://example.test/orders', { $ne: null }]) {
+    assert.equal((await request('admin', '/read-page', { page }, owner)).status, 400);
+  }
+  const result = await request('admin', '/read-page', { page: '/orders' }, owner);
+  assert.equal(result.status, 200); assert.equal(result.data.updated, 1);
+  assert.ok((await models.Notification.findById(order._id)).readAt);
+  for (const untouched of [stock, later, someoneElse, customerRecord]) assert.equal((await models.Notification.findById(untouched._id)).readAt ?? null, null);
+  const remaining = await request('admin', '/feed', undefined, owner);
+  assert.deepEqual(remaining.data.unreadByPage, { '/orders': 1, '/list': 1 });
+  assert.equal((await request('admin', '/read-page', { page: '/orders' }, owner)).data.updated, 0);
+});
+
+test('staff page counts and acknowledgements honor permissions and permission revocation', async () => {
+  const recipient = String(support._id), createdAt = new Date(Date.now() - 60000);
+  const row = (eventKey, link, permission) => ({ recipient, audience: 'admin', eventKey, event: 'admin.message', category: 'support', link, permission, createdAt });
+  const [hidden] = await models.Notification.insertMany([
+    row('hidden-order', '/orders', '/orders'), row('allowed-ticket-1', '/tickets?record=650000000000000000000011', '/tickets'), row('allowed-ticket-2', '/tickets', '/tickets'),
+  ]);
+  const feed = await request('admin', '/feed', undefined, support);
+  assert.equal(feed.data.unread, 2);
+  assert.deepEqual(feed.data.unreadByPage, { '/tickets': 2 });
+  assert.equal((await request('admin', '/read-page', { page: '/orders' }, support)).status, 403);
+  assert.equal((await request('admin', '/read-page', { page: '/tickets' }, support)).data.updated, 2);
+  assert.equal((await models.Notification.findById(hidden._id)).readAt ?? null, null);
+  await models.Notification.create(row('revoked-ticket', '/tickets', '/tickets'));
+  await userModel.updateOne({ _id: support._id }, { $set: { permissions: [] } });
+  assert.deepEqual((await request('admin', '/feed', undefined, support)).data.unreadByPage, {});
+  assert.equal((await request('admin', '/read-page', { page: '/tickets' }, support)).status, 403);
+});
+
 test('transient provider failures retry three times with backoff and sanitized attempt logs', async () => {
   await recordEvent(event('account.profile')); await expandEvents();
   let calls = 0; const failing = async () => { calls++; const error = new Error('PRIVATE PROVIDER RESPONSE'); error.statusCode = 503; throw error; };

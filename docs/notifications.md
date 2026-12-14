@@ -38,6 +38,8 @@ npm.cmd --prefix admin run dev
 
 Both apps still use their existing `VITE_BACKEND_URL`. Bells open History and Settings; `/notifications` is the standalone history route in each app. Profile also links to customer notifications. Admin Sidebar includes Notifications for all authenticated admin/staff accounts, while the server filters their records by current permissions.
 
+Admin feeds include unread counts grouped by destination page across all unread history, independent of category filters and pagination. Sidebar badges show those counts and the overall Notifications total, including collapsed/mobile navigation and an Inventory group total. Opening an activity page marks only that admin's existing alerts for that destination read; later arrivals remain unread until the page is revisited. Notification history still uses its explicit read actions. Tickets retains the existing unread customer-message count rather than adding duplicate support alerts. Push and read actions refresh the badges immediately, with visible polling as a fallback; staff counts and acknowledgements enforce current permissions.
+
 Both app roots automatically request native browser notification permission on the first trusted click or Enter/Space activation, including before sign-in. The request stays inside that gesture so browsers can display their own permission popup. Allowed/blocked browsers are not asked again; dismissed requests have a seven-day cooldown. Guests are attached to a push subscription only after signing in. Existing account/device opt-outs remain disabled until explicitly enabled again in Settings. Concurrent permission requests and subscription binding are coalesced. Browser policy may still use quiet permission UI or suppress a prompt; Settings remains available for manual retry. This does not grant marketing/engagement consent.
 
 ## Configuration
@@ -95,7 +97,7 @@ Implementation files:
 - Existing `backend/{server.js,package.json,package-lock.json,.env.example}`, five source models, `middleware/adminAuth.js`, `controllers/{orderController,adminController}.js`, `utils/{orderNotifications,sendEmail,sendTemplateEmail,emailTemplates}.js`. The existing email helper now initializes Resend lazily and returns a failed-send result if credentials are missing; this permits bell-only startup without falsely claiming an OTP was sent.
 - `shared/{notifications.js,notificationClient.js,notificationSound.js,NotificationPermission.js,NotificationCenter.js,notifications.css,emailTemplates.js}`.
 - `frontend/src/{App.jsx,Pages/Profile.jsx,components/Navbar.jsx,components/NotificationCenter.jsx,store/authStore.js}`.
-- `admin/src/{App.jsx,components/Navbar.jsx,components/Sidebar.jsx,components/NotificationCenter.jsx,pages/Orders.jsx,pages/ReturnRequests.jsx,pages/Tickets.jsx}`.
+- `admin/src/{App.jsx,components/Navbar.jsx,components/Sidebar.jsx,components/NotificationCenter.jsx,components/UnreadCountBadge.jsx,components/UnreadTicketBadge.jsx,hooks/useTicketNotifications.js,pages/Orders.jsx,pages/ReturnRequests.jsx,pages/Tickets.jsx}`.
 - Both apps' `index.html`, `vercel.json`, `public/{notification-sw.js,manifest.webmanifest,notification-icon.svg}`. Service workers only handle push/session/click events and do not intercept fetches or replace application caching.
 - `backend/tests/{notifications,notification-service-worker,notification-indexes}.test.js`, `frontend/playwright.notifications.config.mjs`, `frontend/tests/browser/notifications.spec.mjs`, this runbook.
 
@@ -121,6 +123,8 @@ The scoped index-migration fix also passed all 30 checks in `npm.cmd --prefix ba
 The all-admin-notification sound update passed 10 browser checks, including actual browser AudioContext playback, every alert type, immediate preference changes, category filtering, duplicate suppression and blocked audio recovery; 4 service-worker checks; targeted lint; and both production builds. These checks do not verify physical device volume or native OS popup sound.
 
 The automatic permission flow passed 19 notification browser checks and both production builds. Permission decisions and push registration were simulated to cover first-click prompts on both origins, guests allowing before sign-in, automatic account attachment, blocked/dismissed prompts, coalesced requests, and device opt-out during registration. Targeted shared/component lint passed; the admin App retains its existing fast-refresh warning, and frontend App has a preexisting unused typography state lint error.
+
+The sidebar activity badges passed 34 backend notification checks, 23 browser checks, targeted lint, and both production builds, covering full-history counts, query-string destinations, category/pagination independence, account and permission isolation, page acknowledgements, later arrivals, live push refresh, retained ticket message counts, search, collapsed navigation, and mobile staff navigation. Browser APIs were mocked and backend databases were disposable; these tests send no real notifications. The existing admin App fast-refresh warning remains.
 
 ## Remaining configuration and device checks
 

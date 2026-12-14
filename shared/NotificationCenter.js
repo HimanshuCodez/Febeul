@@ -5,10 +5,10 @@ import { validNotificationLink } from './notifications.js';
 import { createNotificationSound } from './notificationSound.js';
 export function createNotificationCenter(React, createPortal) {
   const { createElement: h, useState, useEffect, useRef, useCallback } = React;
-  function Center({ api, audience, token, mode = 'bell', canCampaign = false }) {
+  function Center({ api, audience, token, mode = 'bell', canCampaign = false, onCountsChange }) {
     const [open, setOpen] = useState(mode === 'page'), [items, setItems] = useState([]), [unread, setUnread] = useState(0), [next, setNext] = useState(null);
     const [error, setError] = useState(''), [loading, setLoading] = useState(false), [category, setCategory] = useState(''), [settings, setSettings] = useState(null), [tab, setTab] = useState('history'), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [campaigns, setCampaigns] = useState(null);
-    const dialog = useRef(null), seen = useRef(null), sound = useRef(false), interacted = useRef(false), player = useRef(null), mountedToken = useRef(token);
+    const dialog = useRef(null), seen = useRef(null), sound = useRef(false), interacted = useRef(false), player = useRef(null), mountedToken = useRef(token), refreshVersion = useRef(0);
     mountedToken.current = token;
     const request = useCallback((path, body) => notificationRequest(api, audience, token, path, body), [api, audience, token]);
     const beep = useCallback(() => {
@@ -17,24 +17,27 @@ export function createNotificationCenter(React, createPortal) {
     }, []);
     const refresh = useCallback(async () => {
       if (!token || document.visibilityState === 'hidden') return;
+      const version = ++refreshVersion.current;
       try {
         const [result, soundFeed] = await Promise.all([
           request('/feed' + (category ? `?category=${encodeURIComponent(category)}` : '')),
           mode === 'bell' && audience === 'admin' && category ? request('/feed') : null,
         ]);
         if (!Array.isArray(result.items)) throw new Error('Notifications are unavailable. Please try again later.');
-        if (mountedToken.current !== token) return;
+        if (mountedToken.current !== token || version !== refreshVersion.current) return;
         setUnread(result.unread); setItems(result.items); setNext(result.next); setError('');
+        if (audience === 'admin') onCountsChange?.({ token, unread: result.unread, unreadByPage: result.unreadByPage || {} });
         const arrivals = soundFeed?.items || result.items;
         const hasNew = seen.current && arrivals.some(item => !seen.current.has(item._id));
         seen.current ||= new Set(); arrivals.forEach(item => seen.current.add(item._id));
         if (mode === 'bell' && audience === 'admin' && hasNew) beep();
-      } catch (issue) { if (mountedToken.current === token) setError(issue.message); }
-      finally { if (mountedToken.current === token) setLoading(false); }
-    }, [request, token, audience, category, mode, beep]);
+      } catch (issue) { if (mountedToken.current === token && version === refreshVersion.current) setError(issue.message); }
+      finally { if (mountedToken.current === token && version === refreshVersion.current) setLoading(false); }
+    }, [request, token, audience, category, mode, beep, onCountsChange]);
     useEffect(() => {
       setItems([]); setUnread(0); seen.current = null; setLoading(true);
       void refresh();
+      const cancelPendingRefresh = () => { refreshVersion.current++; };
       const timer = setInterval(() => void refresh(), 30000), visibility = () => { if (document.visibilityState === 'visible') void refresh(); };
       const interaction = () => {
         interacted.current = true;
@@ -45,7 +48,8 @@ export function createNotificationCenter(React, createPortal) {
       const pushed = event => { if (event.data?.type === 'febeul-notification-received' && event.data.audience === audience) void refresh(); };
       document.addEventListener('visibilitychange', visibility); window.addEventListener('pointerdown', interaction); window.addEventListener('keydown', interaction);
       navigator.serviceWorker?.addEventListener('message', pushed);
-      return () => { clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pointerdown', interaction); window.removeEventListener('keydown', interaction); navigator.serviceWorker?.removeEventListener('message', pushed); };
+      if (audience === 'admin') window.addEventListener('febeul-admin-notifications-changed', refresh);
+      return () => { cancelPendingRefresh(); clearInterval(timer); document.removeEventListener('visibilitychange', visibility); window.removeEventListener('pointerdown', interaction); window.removeEventListener('keydown', interaction); navigator.serviceWorker?.removeEventListener('message', pushed); window.removeEventListener('febeul-admin-notifications-changed', refresh); };
     }, [refresh, audience, mode]);
     useEffect(() => () => player.current?.close(), []);
     useEffect(() => {

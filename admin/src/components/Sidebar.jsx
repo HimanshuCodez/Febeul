@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types -- Sidebar props are supplied by the admin shell. */
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
 import {
@@ -10,7 +11,7 @@ import {
   UserCog, Activity, MailCheck, Share2, Crown, Bell
 } from 'lucide-react'
 import './Sidebar.css'
-import UnreadTicketBadge from './UnreadTicketBadge';
+import UnreadCountBadge from './UnreadCountBadge';
 
 // Grouped nav config — single source of truth for search, accordions, and rendering.
 const NAV_SECTIONS = [
@@ -110,6 +111,8 @@ const SidebarItem = ({ to, icon: Icon, label, active, onClick, collapsed, query,
   const activeClass = "admin-sidebar-item-current";
   const inactiveClass = "admin-sidebar-item-idle";
   const collapsedClass = collapsed ? "admin-sidebar-item-collapsed !mx-2 !px-0 justify-center" : "";
+  const unreadLabel = to === '/tickets' ? 'unread customer messages' : 'unread updates';
+  const accessibleLabel = `${label}${unreadCount > 0 ? `, ${unreadCount} ${unreadLabel}` : ''}`;
 
   if (onClick) {
     return (
@@ -117,12 +120,13 @@ const SidebarItem = ({ to, icon: Icon, label, active, onClick, collapsed, query,
         type="button"
         onClick={onClick}
         aria-expanded={Boolean(active)}
-        aria-label={collapsed ? label : undefined}
-        title={collapsed ? label : undefined}
+        aria-label={collapsed || unreadCount > 0 ? accessibleLabel : undefined}
+        title={collapsed || unreadCount > 0 ? accessibleLabel : undefined}
         className={`${baseClass} ${collapsedClass} admin-sidebar-toggle text-left ${active ? 'text-black' : inactiveClass}`}
       >
         <Icon size={20} className="admin-sidebar-icon shrink-0" aria-hidden="true" />
         {!collapsed && <span className='flex-1'>{label}</span>}
+        <UnreadCountBadge count={unreadCount} label={unreadLabel} className={collapsed ? 'absolute right-1 top-1' : ''} />
         {!collapsed && (
           <ChevronDown size={16} className={`admin-sidebar-chevron shrink-0 ${active ? '' : '-rotate-90'}`} aria-hidden="true" />
         )}
@@ -134,8 +138,8 @@ const SidebarItem = ({ to, icon: Icon, label, active, onClick, collapsed, query,
     <NavLink
       to={to}
       end
-      aria-label={collapsed ? `${label}${unreadCount ? `, ${unreadCount} unread customer messages` : ''}` : undefined}
-      title={collapsed ? `${label}${unreadCount ? `, ${unreadCount} unread customer messages` : ''}` : undefined}
+      aria-label={collapsed || unreadCount > 0 ? accessibleLabel : undefined}
+      title={collapsed || unreadCount > 0 ? accessibleLabel : undefined}
       onClick={() => onNavigate?.(to)}
       className={({ isActive }) => `${baseClass} ${collapsedClass} ${isActive ? activeClass : inactiveClass}`}
     >
@@ -143,7 +147,7 @@ const SidebarItem = ({ to, icon: Icon, label, active, onClick, collapsed, query,
         <>
           <Icon size={20} className="admin-sidebar-icon shrink-0" aria-hidden="true" />
           {!collapsed && <span className="min-w-0 flex-1">{highlight(label, query)}</span>}
-          <UnreadTicketBadge count={unreadCount} className={collapsed ? 'absolute right-1 top-1' : ''} />
+          <UnreadCountBadge count={unreadCount} label={unreadLabel} className={collapsed ? 'absolute right-1 top-1' : ''} />
           {isActive && <span className="admin-sidebar-current-marker" aria-hidden="true" />}
           {isActive && !collapsed && (
             <span className="admin-sidebar-current-arrow shrink-0" aria-hidden="true"><ChevronRight size={16} strokeWidth={2.5} /></span>
@@ -155,7 +159,7 @@ const SidebarItem = ({ to, icon: Icon, label, active, onClick, collapsed, query,
   );
 };
 
-const Sidebar = ({ role, permissions = [], onNavigate, unreadTicketCount = 0 }) => {
+const Sidebar = ({ role, permissions = [], onNavigate, unreadTicketCount = 0, notificationCounts = {} }) => {
   const location = useLocation();
   const activeAccordion = NAV_SECTIONS.find(section => section.accordion && (
     section.items.some(item => item.to === location.pathname) ||
@@ -214,6 +218,7 @@ const Sidebar = ({ role, permissions = [], onNavigate, unreadTicketCount = 0 }) 
   };
 
   const normalizedQuery = query.trim().toLowerCase();
+  const itemUnreadCount = path => path === '/tickets' ? unreadTicketCount : notificationCounts[path] || 0;
   const isSearching = normalizedQuery.length > 0;
 
   // Build the visible section list once: apply permission checks + search filter together.
@@ -288,6 +293,7 @@ const Sidebar = ({ role, permissions = [], onNavigate, unreadTicketCount = 0 }) 
                 active={openSections[section.key]}
                 onClick={() => toggleSection(section.key)}
                 collapsed={collapsed}
+                unreadCount={section.items.reduce((sum, item) => sum + itemUnreadCount(item.to), 0)}
               />
             )}
 
@@ -302,7 +308,7 @@ const Sidebar = ({ role, permissions = [], onNavigate, unreadTicketCount = 0 }) 
                     collapsed={collapsed}
                     query={isSearching ? query.trim() : ''}
                     onNavigate={onNavigate}
-                    unreadCount={item.to === '/tickets' ? unreadTicketCount : 0}
+                    unreadCount={itemUnreadCount(item.to)}
                   />
                 ))}
                 {section.key === 'catalog' && location.pathname.includes('/update') && isAllowed('/list') && (isOpen) && (

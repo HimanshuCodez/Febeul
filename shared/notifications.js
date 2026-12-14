@@ -46,6 +46,7 @@ export const NOTIFICATION_CATALOG = {
   ...Object.fromEntries(['cart.1h', 'cart.24h', 'wishlist.stock', 'wishlist.price', 'review.request', 'marketing.sale', 'marketing.collection', 'marketing.birthday', 'marketing.coupon'].map(event => [event, { audience: 'customer', category: event.startsWith('marketing.') ? 'marketing' : 'engagement', title: 'An update from Febeul', body: { 'cart.1h': 'Your saved bag is waiting for you.', 'cart.24h': 'You can revisit your saved bag whenever you are ready.', 'wishlist.stock': 'An item on your wishlist is available again.', 'wishlist.price': 'There is a price update on your wishlist.', 'review.request': 'Share feedback on your recent purchase.', 'marketing.coupon': 'An offer available to you expires soon.' }[event] || 'Explore the latest updates and offers.', channels: ['push', 'email'], priority: 'low', marketing: true }])),
 };
 export const NOTIFICATION_CATEGORIES = ['account', 'orders', 'shipping', 'returns', 'refunds', 'stock', 'support', 'reviews', 'summary', 'engagement', 'marketing'];
+export const ADMIN_NOTIFICATION_PAGES = ['/', '/orders', '/list', '/return-requests', '/refund-requests', '/tickets', '/reviews', '/notifications'];
 export const validNotificationLink = (link, audience) => typeof link === 'string' && (audience === 'admin'
   ? /^\/(?:orders|list|return-requests|refund-requests|tickets|reviews|notifications)?(?:\?[a-zA-Z0-9_=&%-]*)?$/
   : /^\/(?:order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe)(?:\?[a-zA-Z0-9_=&%-]*)?$/).test(link);

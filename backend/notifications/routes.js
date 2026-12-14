@@ -9,7 +9,7 @@ import { notificationsEnabled, digest } from './outbox.js';
 import { adminIdentity, configuredZone } from './policy.js';
 import { emailReady, pushReady, readScopedToken, applicationOrigin } from './transport.js';
 import { eventLink } from './events.js';
-import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES } from '../../shared/notifications.js';
+import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES, ADMIN_NOTIFICATION_PAGES } from '../../shared/notifications.js';
 
 const router = express.Router();
 const wrap = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next);
@@ -42,8 +42,18 @@ for (const audience of ['customer', 'admin']) {
       if (!boundary) return res.status(400).json({ success: false, message: 'Invalid page cursor.' });
       query.$or = [{ createdAt: { $lt: boundary.createdAt } }, { createdAt: boundary.createdAt, _id: { $lt: boundary._id } }];
     }
-    const [rows, unread] = await Promise.all([Notification.find(query).sort({ createdAt: -1, _id: -1 }).limit(21).select('event category priority title body link readAt clickedAt createdAt').lean(), Notification.countDocuments({ ...scope, readAt: null })]);
-    res.json({ success: true, items: rows.slice(0, 20), unread, next: rows.length > 20 ? String(rows[19]._id) : null });
+    const [rows, summary] = await Promise.all([
+      Notification.find(query).sort({ createdAt: -1, _id: -1 }).limit(21).select('event category priority title body link readAt clickedAt createdAt').lean(),
+      audience === 'admin'
+        ? Notification.aggregate([
+          { $match: { ...scope, readAt: null } },
+          { $group: { _id: { $arrayElemAt: [{ $split: [{ $ifNull: ['$link', ''] }, '?'] }, 0] }, count: { $sum: 1 } } },
+        ])
+        : Notification.countDocuments({ ...scope, readAt: null }),
+    ]);
+    const unread = audience === 'admin' ? summary.reduce((sum, row) => sum + row.count, 0) : summary;
+    const unreadByPage = audience === 'admin' ? Object.fromEntries(summary.filter(row => ADMIN_NOTIFICATION_PAGES.includes(row._id)).map(row => [row._id, row.count])) : undefined;
+    res.json({ success: true, items: rows.slice(0, 20), unread, ...(unreadByPage ? { unreadByPage } : {}), next: rows.length > 20 ? String(rows[19]._id) : null });
   }));
   router.post(`${base}/read`, mutationLimit, wrap(async (req, res) => {
     const all = req.body?.all === true, id = req.body?.id;
@@ -101,6 +111,14 @@ for (const audience of ['customer', 'admin']) {
     res.json({ success: true });
   }));
 }
+router.post('/admin/read-page', mutationLimit, wrap(async (req, res) => {
+  const page = req.body?.page;
+  if (!ADMIN_NOTIFICATION_PAGES.includes(page) || page === '/notifications') return res.status(400).json({ success: false, message: 'Choose an activity page.' });
+  if (req.role !== 'admin' && !req.permissions.includes(page)) return res.status(403).json({ success: false, message: 'Access denied.' });
+  const now = new Date();
+  const result = await Notification.updateMany({ ...feedScope(req), readAt: null, createdAt: { $lte: now }, link: new RegExp(`^${page}(?:\\?|$)`) }, { $set: { readAt: now } });
+  res.json({ success: true, updated: result.modifiedCount });
+}));
 router.get('/admin/campaigns', wrap(async (req, res) => {
   const rows = await NotificationCampaign.find({}).sort({ createdAt: -1 }).limit(30).lean();
   const report = await NotificationDelivery.aggregate([{ $match: { campaignId: { $in: rows.map(row => String(row._id)) } } }, { $group: { _id: { campaignId: '$campaignId', status: '$status' }, count: { $sum: 1 }, clicks: { $sum: { $cond: ['$clickedAt', 1, 0] } } } }]);
