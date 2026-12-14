@@ -241,8 +241,8 @@ export default function Header() {
             <SwipingMessages className="!justify-start" messagesClassName="hidden md:block" />
           </div>
 
-          <div className="flex items-center gap-1 cursor-pointer hover:opacity-80"> {/* Help Link */}
-            <Link to={"/support"} className="flex items-center gap-1 relative">
+          <div className="flex shrink-0 items-center gap-3"> {/* Help and notification links */}
+            <Link to={"/support"} className="flex items-center gap-1 relative hover:opacity-80">
               <span className="relative">
                 <HeadphonesIcon />
                 {unreadTicketsCount > 0 && (
@@ -256,6 +256,7 @@ export default function Header() {
               </span>
               <span>Help</span>
             </Link>
+            {isAuthenticated && <NotificationCenter />}
           </div>
         </div>
       </div>
@@ -285,7 +286,6 @@ export default function Header() {
                   </div>
                   
                   <div className="flex-1 flex items-center justify-end gap-3 md:gap-5">
-                              {isAuthenticated && <NotificationCenter />}
                               {isAuthenticated && (
                                 <Link to={"/wishlist"} className="relative">
                                   <Heart className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white" />

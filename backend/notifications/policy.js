@@ -5,18 +5,23 @@ import productModel from '../models/productModel.js';
 import reviewModel from '../models/reviewModel.js';
 import couponModel from '../models/couponModel.js';
 import { digest } from './outbox.js';
-import { NOTIFICATION_CATALOG } from '../../shared/notifications.js';
+import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES } from '../../shared/notifications.js';
 import { NotificationCampaign } from './models.js';
 import { couponDiscountFor } from '../utils/checkoutSecurity.js';
 
 export const adminIdentity = email => `env:${digest(email.toLowerCase())}`;
 export const configuredZone = () => process.env.NOTIFICATION_TIMEZONE || 'Asia/Kolkata';
+export function notificationPreferences(audience, saved) {
+  const defaults = { marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true, sound: audience === 'admin', timezone: configuredZone(), quietStart: 21, quietEnd: 9 };
+  const categories = Object.fromEntries(NOTIFICATION_CATEGORIES.map(category => [category, { email: true, push: true, ...saved?.categories?.[category] }]));
+  return { ...defaults, ...Object.fromEntries(Object.keys(defaults).filter(key => saved?.[key] !== undefined).map(key => [key, saved[key]])), categories };
+}
 export function localTime(now = new Date(), timezone = configuredZone()) {
   const parts = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: timezone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hourCycle: 'h23' }).formatToParts(now).map(part => [part.type, part.value]));
   return { day: `${parts.year}-${parts.month}-${parts.day}`, hour: Number(parts.hour) };
 }
 export function quietUntil(now, preference = {}) {
-  const zone = preference.timezone || configuredZone(), start = preference.quietStart ?? 21, end = preference.quietEnd ?? 9;
+  const zone = preference?.timezone || configuredZone(), start = preference?.quietStart ?? 21, end = preference?.quietEnd ?? 9;
   const quiet = hour => start === end ? false : start > end ? hour >= start || hour < end : hour >= start && hour < end;
   if (!quiet(localTime(now, zone).hour)) return null;
   // Advancing UTC time handles DST and zones with non-integer offsets safely.
@@ -48,7 +53,7 @@ export async function recipientsFor(event) {
     .filter(user => user.wishlistItems.some(item => String(item.product) === event.sourceId && item.sku === event.data.sku)).map(user => ({ recipient: String(user._id) }));
   return event.customerId ? [{ recipient: event.customerId }] : [];
 }
-export const optedIn = (definition, channel, preference) => !definition.marketing || Boolean(preference?.[`${definition.category}${channel === 'email' ? 'Email' : 'Push'}`]);
+export const optedIn = (definition, channel, preference) => !definition.marketing || Boolean(notificationPreferences(definition.audience, preference)[`${definition.category}${channel === 'email' ? 'Email' : 'Push'}`]);
 export async function eventEligible(event, recipient, now = new Date()) {
   if (!event) return false;
   if (['admin.critical', 'admin.lost', 'admin.claim'].includes(event.event)) {

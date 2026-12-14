@@ -32,7 +32,7 @@ const accountItems = [
   { id: 'addresses', icon: MapPin, label: 'Manage Addresses', description: 'Add or update your delivery addresses' },
   { id: 'bankAccount', icon: Landmark, label: 'Bank Account', description: 'Bank and UPI details for refunds' },
   { id: 'tickets', icon: HelpCircle, label: 'My Tickets', description: 'Get help and check support replies' },
-  { id: 'notifications', icon: Mail, label: 'Notifications', description: 'Updates, history and channel preferences' },
+  { id: 'notifications', icon: Mail, label: 'Notifications', description: 'View your latest updates and history' },
 ];
 
 export default function Profile() {

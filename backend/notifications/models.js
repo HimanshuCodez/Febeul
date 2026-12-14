@@ -17,7 +17,9 @@ export const NotificationDelivery = model('NotificationDelivery', delivery);
 const subscription = new Schema({ endpointHash: { type: String, unique: true }, endpoint: { type: String, select: false }, keys: { type: Schema.Types.Mixed, select: false }, device: String, recipient: String, audience: String, sessionHash: String, active: Boolean, origin: String, attachedAt: Date }, { timestamps: true });
 subscription.index({ recipient: 1, audience: 1, active: 1 });
 export const PushSubscription = model('NotificationPushSubscription', subscription);
-const preference = new Schema({ recipient: String, audience: String, marketingEmail: { type: Boolean, default: false }, marketingPush: { type: Boolean, default: false }, engagementEmail: { type: Boolean, default: false }, engagementPush: { type: Boolean, default: false }, categories: { type: Schema.Types.Mixed, default: {} }, sound: { type: Boolean, default: false }, timezone: { type: String, default: 'Asia/Kolkata' }, quietStart: { type: Number, default: 21 }, quietEnd: { type: Number, default: 9 }, version: { type: Number, default: 0 } }, { timestamps: true });
+// Missing channel choices use the audience defaults; explicit false values
+// remain opt-outs, including on records created by an email unsubscribe.
+const preference = new Schema({ recipient: String, audience: String, marketingEmail: Boolean, marketingPush: Boolean, engagementEmail: Boolean, engagementPush: Boolean, categories: { type: Schema.Types.Mixed, default: {} }, sound: Boolean, timezone: { type: String, default: 'Asia/Kolkata' }, quietStart: { type: Number, default: 21 }, quietEnd: { type: Number, default: 9 }, version: { type: Number, default: 0 } }, { timestamps: true });
 preference.add({ consentHistory: { type: [Schema.Types.Mixed], select: false, default: undefined } });
 preference.index({ recipient: 1, audience: 1 }, { unique: true });
 export const NotificationPreference = model('NotificationPreference', preference);

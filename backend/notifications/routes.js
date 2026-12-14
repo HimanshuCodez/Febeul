@@ -6,7 +6,7 @@ import adminAuth from '../middleware/adminAuth.js';
 import userModel from '../models/userModel.js';
 import { Notification, NotificationPreference, NotificationConsent, NotificationDelivery, NotificationEvent, NotificationCampaign, PushSubscription } from './models.js';
 import { notificationsEnabled, digest } from './outbox.js';
-import { adminIdentity, configuredZone } from './policy.js';
+import { adminIdentity, notificationPreferences } from './policy.js';
 import { emailReady, pushReady, readScopedToken, applicationOrigin } from './transport.js';
 import { eventLink } from './events.js';
 import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES, ADMIN_NOTIFICATION_PAGES } from '../../shared/notifications.js';
@@ -65,8 +65,7 @@ for (const audience of ['customer', 'admin']) {
   }));
   router.get(`${base}/preferences`, wrap(async (req, res) => {
     const scope = scoped(req), saved = await NotificationPreference.findOne(scope).lean();
-    const defaults = { marketingEmail: false, marketingPush: false, engagementEmail: false, engagementPush: false, categories: {}, sound: false, timezone: configuredZone(), quietStart: 21, quietEnd: 9 };
-    res.json({ success: true, preferences: saved ? { ...defaults, ...Object.fromEntries(Object.keys(defaults).map(key => [key, saved[key]])) } : defaults, pushAvailable: pushReady(), emailAvailable: emailReady(), publicKey: pushReady() ? process.env.VAPID_PUBLIC_KEY : null, categories: [...new Set(Object.values(NOTIFICATION_CATALOG).filter(def => def.audience === audience && (audience === 'customer' || req.role === 'admin' || req.permissions.includes(def.permission))).map(def => def.category))], devices: await PushSubscription.countDocuments({ ...scope, active: true }) });
+    res.json({ success: true, preferences: notificationPreferences(audience, saved), pushAvailable: pushReady(), emailAvailable: emailReady(), publicKey: pushReady() ? process.env.VAPID_PUBLIC_KEY : null, categories: [...new Set(Object.values(NOTIFICATION_CATALOG).filter(def => def.audience === audience && (audience === 'customer' || req.role === 'admin' || req.permissions.includes(def.permission))).map(def => def.category))], devices: await PushSubscription.countDocuments({ ...scope, active: true }) });
   }));
   router.post(`${base}/preferences`, mutationLimit, wrap(async (req, res) => {
     const fields = ['marketingEmail', 'marketingPush', 'engagementEmail', 'engagementPush', 'sound'], values = {}, body = req.body || {};
@@ -85,7 +84,8 @@ for (const audience of ['customer', 'admin']) {
     const scope = scoped(req), previous = await NotificationPreference.findOne(scope).lean();
     // Embedded consent evidence commits atomically with the settings, including
     // on standalone MongoDB. The separate collection supports audit queries.
-    const consents = fields.filter(field => field !== 'sound' && field in values && values[field] !== Boolean(previous?.[field])).map(field => ({ ...scope, channel: field, enabled: values[field], source: 'notification-settings', at: new Date() }));
+    const effective = notificationPreferences(audience, previous);
+    const consents = fields.filter(field => field !== 'sound' && field in values && values[field] !== effective[field]).map(field => ({ ...scope, channel: field, enabled: values[field], source: 'notification-settings', at: new Date() }));
     await NotificationPreference.updateOne(scope, { $set: values, $inc: { version: 1 }, ...(consents.length ? { $push: { consentHistory: { $each: consents } } } : {}) }, { upsert: true });
     if (consents.length) await NotificationConsent.insertMany(consents);
     res.json({ success: true });
@@ -147,7 +147,7 @@ router.post('/push-click', mutationLimit, wrap(async (req, res) => {
 }));
 router.get('/unsubscribe', (req, res) => {
   try { const claims = readScopedToken(req.query.token, 'unsubscribe'); if (!['marketing', 'engagement'].includes(claims.category) || claims.channel !== 'email') throw new Error(); }
-  catch { return res.status(400).send('This unsubscribe link has expired. Please use notification settings.'); }
+  catch { return res.status(400).send('This unsubscribe link has expired. Please use a recent unsubscribe link.'); }
   res.set('Cache-Control', 'no-store'); res.type('html').send(`<html><meta name="viewport" content="width=device-width"><title>Febeul email preferences</title><body style="font-family:system-ui;max-width:36rem;margin:4rem auto;padding:1rem"><h1>Email preferences</h1><p>Stop these optional Febeul emails? Your order and account updates will remain available.</p><form method="post"><input type="hidden" name="token" value="${String(req.query.token).replace(/[^a-zA-Z0-9._-]/g, '')}"><button style="padding:1rem">Unsubscribe</button></form></body></html>`);
 });
 router.post('/unsubscribe', express.urlencoded({ extended: false, limit: '4kb' }), mutationLimit, wrap(async (req, res) => {
@@ -155,6 +155,6 @@ router.post('/unsubscribe', express.urlencoded({ extended: false, limit: '4kb' }
   const scope = { recipient: claims.recipient, audience: claims.audience };
   await NotificationPreference.updateOne(scope, { $set: { [`${claims.category}Email`]: false }, $inc: { version: 1 }, $push: { consentHistory: { channel: `${claims.category}Email`, enabled: false, source: 'email-unsubscribe', at: new Date() } } }, { upsert: true });
   await NotificationConsent.create({ ...scope, channel: `${claims.category}Email`, enabled: false, source: 'email-unsubscribe', at: new Date() });
-  res.send('You have been unsubscribed from these optional emails. You can change your preferences in notification settings.');
+  res.send('You have been unsubscribed from these optional emails. Your order and account updates will continue.');
 }));
 export default router;

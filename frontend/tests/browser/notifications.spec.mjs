@@ -2,9 +2,9 @@ import { test, expect } from '@playwright/test';
 const shop = 'http://127.0.0.1:5177', admin = 'http://127.0.0.1:5178';
 const adminPage = event => event.startsWith('admin.stock') ? '/list' : event === 'admin.message' ? '/tickets' : event.startsWith('admin.review') ? '/reviews' : /admin\.(refund|return|critical|lost)/.test(event) ? '/return-requests' : event === 'admin.test' ? '/notifications' : event === 'admin.digest' ? '/' : '/orders';
 const item = (index, event = 'order.placed') => ({ _id: String(index).padStart(24, '0'), event, category: event.startsWith('admin.stock') ? 'stock' : 'orders', priority: 'high', title: event === 'admin.order' ? 'New order' : `Order update ${index}`, body: 'Your order has an update. Sign in for details.', link: event.startsWith('admin.') ? adminPage(event) : '/order-detail/650000000000000000000011', createdAt: new Date(Date.now() - index * 60000).toISOString() });
-const prefs = { marketingEmail: false, marketingPush: false, engagementEmail: false, engagementPush: false, sound: false, categories: {}, timezone: 'Asia/Kolkata', quietStart: 21, quietEnd: 9 };
+const prefs = { marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true, sound: false, categories: {}, timezone: 'Asia/Kolkata', quietStart: 21, quietEnd: 9 };
 async function mockApp(context, { signedIn = true, role = 'admin', count = 24, permission = 'default', decision = 'denied', holdSubscribe = false } = {}) {
-  const state = { calls: [], errors: [], fail: false, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: structuredClone(prefs), admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [], ticketCounts: {} };
+  const state = { calls: [], errors: [], fail: false, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: { ...structuredClone(prefs), marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true }, admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [], ticketCounts: {} };
   await context.addInitScript(({ signedIn, role, permission, decision, holdSubscribe }) => {
     if (signedIn && !localStorage.getItem('notification-test-logout')) { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', role); localStorage.setItem('userEmail', 'owner@notification.test'); localStorage.setItem('permissions', JSON.stringify(role === 'staff' ? ['/tickets'] : [])); }
     window.__sounds = 0; window.__permissionRequests = 0; window.__audioResumes = 0;
@@ -101,23 +101,34 @@ test('customer bell shows unread count, supports native dialog, pagination and r
   expect(state.customer.every(row => row.readAt)).toBe(true); expect(state.errors).toEqual([]);
 });
 
-test('customer settings preserve separate marketing consent and explain blocked browser permissions', async ({ page, context }) => {
-  const state = await mockApp(context, { count: 0 });
+test('customer history hides settings and the bell stays beside Help on desktop and mobile', async ({ page, context }) => {
+  const state = await mockApp(context, { count: 0, permission: 'denied' });
   await page.goto(shop + '/notifications');
   const center = page.getByRole('region', { name: 'Your notifications', exact: true });
   await expect(center.getByText('You’re all caught up. New updates will appear here.')).toBeVisible();
+  await expect(center.getByRole('navigation', { name: 'Notification views' })).toHaveCount(0);
+  await expect(center.locator('input, select, fieldset')).toHaveCount(0);
+  await expect(center.getByRole('button', { name: /Settings|Enable on this device|Disable on this device|Save preferences/ })).toHaveCount(0);
+  const help = page.locator('header a[href="/support"]');
+  const bell = page.locator('header .nf-bell');
+  await expect(bell).toHaveCount(1);
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(help).toBeVisible(); await expect(bell).toBeVisible();
+    const helpBox = await help.boundingBox(), bellBox = await bell.boundingBox();
+    expect(bellBox.x).toBeGreaterThanOrEqual(helpBox.x + helpBox.width);
+    expect(bellBox.x + bellBox.width).toBeLessThanOrEqual(width);
+    expect(Math.abs(bellBox.y + bellBox.height / 2 - helpBox.y - helpBox.height / 2)).toBeLessThan(2);
+    await bell.click();
+    const dialog = page.getByRole('dialog', { name: 'Notifications', exact: true });
+    await expect(dialog.getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
+    await expect(dialog.locator('input, select, fieldset')).toHaveCount(0);
+    await dialog.getByRole('button', { name: 'Close notifications' }).click();
+  }
   expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
-  await center.getByRole('button', { name: 'Settings', exact: true }).click();
-  const email = center.getByRole('checkbox', { name: 'Sale and collection emails', exact: true });
-  await expect(email).not.toBeChecked(); await email.check();
-  await expect(center.getByRole('checkbox', { name: 'Sale and collection push notifications', exact: true })).not.toBeChecked();
-  await center.getByRole('button', { name: 'Save preferences' }).click(); await expect(center.getByRole('status')).toContainText('saved');
-  expect(state.preferences.customer.marketingEmail).toBe(true); expect(state.preferences.customer.marketingPush).toBe(false);
-  await center.getByRole('button', { name: 'Enable on this device' }).click();
-  await expect(center.getByRole('alert')).toContainText('blocked'); expect(await page.evaluate(() => window.__permissionRequests)).toBe(1);
-  await page.setViewportSize({ width: 320, height: 844 });
+  expect(state.calls.filter(call => call.path.endsWith('/customer/preferences') && call.body)).toHaveLength(0);
   expect(await center.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
-  await center.screenshot({ path: test.info().outputPath('customer-settings-mobile.png') });
+  await page.screenshot({ path: test.info().outputPath('customer-notifications-mobile.png') });
   expect(state.errors).toEqual([]);
 });
 
@@ -142,6 +153,9 @@ test('admin history filters categories, reports campaigns and never sounds for i
   await center.getByLabel('Category', { exact: false }).selectOption(''); await expect(center.getByRole('listitem')).toHaveCount(2);
   await center.getByRole('button', { name: 'Settings', exact: true }).click();
   await expect(center.getByRole('checkbox', { name: /Play a sound/ })).toBeChecked();
+  const categoryChannels = center.locator('.nf-category input[type="checkbox"]');
+  await expect(categoryChannels).toHaveCount(4);
+  for (const checkbox of await categoryChannels.all()) await expect(checkbox).toBeChecked();
   await center.getByRole('button', { name: 'History', exact: true }).click();
   state.admin.unshift(item(53, 'admin.order'));
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
@@ -273,11 +287,12 @@ for (const [audience, site] of [['customer', shop], ['admin', admin]]) {
     const center = page.getByRole('region', { name: audience === 'admin' ? 'Admin notifications' : 'Your notifications', exact: true });
     await expect(center.getByRole('listitem').first()).toBeVisible();
     expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
-    await center.getByRole('button', { name: 'History', exact: true }).click();
+    await center.getByRole('heading', { name: 'Notifications', exact: true }).click();
     await expect.poll(() => state.subscriptions.filter(row => row.audience === audience).length).toBe(1);
     expect(await page.evaluate(() => window.__permissionRequests)).toBe(1);
     expect(await page.evaluate(() => window.__permissionGestures)).toEqual([true]);
-    await center.getByRole('button', { name: 'Settings', exact: true }).click();
+    if (audience === 'admin') await center.getByRole('button', { name: 'Settings', exact: true }).click();
+    else await center.getByRole('heading', { name: 'Notifications', exact: true }).click();
     expect(await page.evaluate(() => window.__permissionRequests)).toBe(1);
     expect(state.subscriptions[0].token).toBe('local-notification-test');
     expect(state.errors).toEqual([]);
@@ -310,10 +325,10 @@ test('already blocked browsers are not repeatedly asked for permission', async (
   expect(state.errors).toEqual([]);
 });
 
-test('a dismissed automatic request waits before asking again and manual enabling remains available', async ({ page, context }) => {
+test('a dismissed admin automatic request waits before asking again and manual enabling remains available', async ({ page, context }) => {
   const state = await mockApp(context, { decision: 'default' });
-  await page.goto(shop + '/notifications');
-  const center = page.getByRole('region', { name: 'Your notifications', exact: true });
+  await page.goto(admin + '/notifications');
+  const center = page.getByRole('region', { name: 'Admin notifications', exact: true });
   await center.getByRole('button', { name: 'History', exact: true }).click();
   expect(await page.evaluate(() => window.__permissionRequests)).toBe(1);
   await page.evaluate(() => sessionStorage.clear());

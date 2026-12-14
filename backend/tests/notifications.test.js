@@ -19,7 +19,8 @@ import { recordEvent, drainOutboxes, expandEvents, eventLink } from '../notifica
 import { runDeliveries, reserveMarketingSlot } from '../notifications/worker.js';
 import { scheduleReturnAlerts, scheduleDigest, expandCampaigns } from '../notifications/schedule.js';
 import { digest, businessEvents } from '../notifications/outbox.js';
-import { localTime, quietUntil } from '../notifications/policy.js';
+import { localTime, quietUntil, optedIn } from '../notifications/policy.js';
+import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES } from '../../shared/notifications.js';
 import { sendNotificationEmail, sendNotificationPush, scopedToken } from '../notifications/transport.js';
 import { rejectUnsafeInput } from '../middleware/security.js';
 
@@ -97,11 +98,75 @@ test('feed, read, pagination, preferences and audience isolation enforce authent
   assert.equal((await request('admin', '/feed', undefined, owner)).data.unread, 1);
   assert.equal((await request('customer', '/preferences', { marketingEmail: 'yes' })).status, 400);
   assert.equal((await request('customer', '/preferences', { timezone: 'bad/timezone' })).status, 400);
-  await request('customer', '/preferences', { marketingEmail: true, engagementPush: true });
-  assert.equal((await request('customer', '/preferences')).data.preferences.marketingEmail, true);
-  assert.equal((await request('customer', '/preferences', undefined, other)).data.preferences.marketingEmail, false);
+  await request('customer', '/preferences', { marketingEmail: false, engagementPush: false });
+  assert.equal((await request('customer', '/preferences')).data.preferences.marketingEmail, false);
+  assert.equal((await request('customer', '/preferences', undefined, other)).data.preferences.marketingEmail, true);
   assert.equal(await models.NotificationConsent.countDocuments({ recipient: String(buyer._id) }), 2);
   assert.equal((await models.NotificationPreference.findOne({ recipient: String(buyer._id) }).select('+consentHistory')).consentHistory.length, 2);
+});
+
+test('customer channels default to enabled and queue and deliver without saving settings', async () => {
+  const customer = (await request('customer', '/preferences')).data.preferences;
+  const admin = (await request('admin', '/preferences', undefined, owner)).data.preferences;
+  for (const field of ['marketingEmail', 'marketingPush', 'engagementEmail', 'engagementPush']) {
+    assert.equal(customer[field], true, field);
+    assert.equal(admin[field], true, field);
+  }
+  assert.equal(admin.sound, true);
+  for (const category of NOTIFICATION_CATEGORIES) assert.deepEqual(customer.categories[category], { email: true, push: true });
+  assert.equal(await models.NotificationPreference.countDocuments(), 0);
+  assert.equal(await models.NotificationConsent.countDocuments(), 0);
+  await subscribe();
+  await recordEvent(event('marketing.sale')); await expandEvents(now);
+  assert.equal(await models.NotificationDelivery.countDocuments({ channel: 'email' }), 1);
+  assert.equal(await models.NotificationDelivery.countDocuments({ channel: 'push' }), 1);
+  let emails = 0, pushes = 0;
+  await runDeliveries({ now, email: async () => { emails++; return { status: 'accepted' }; }, push: async () => { pushes++; return { status: 'accepted' }; } });
+  assert.equal(emails, 1); assert.equal(pushes, 1);
+  assert.equal(await models.NotificationDelivery.countDocuments({ status: 'accepted' }), 2);
+  assert.equal(await models.NotificationPreference.countDocuments(), 0);
+});
+
+test('partial preferences preserve customer defaults and honor saved and legacy opt-outs', async () => {
+  await subscribe();
+  await request('customer', '/preferences', { marketingEmail: false });
+  const saved = (await request('customer', '/preferences')).data.preferences;
+  assert.equal(saved.marketingEmail, false);
+  for (const field of ['marketingPush', 'engagementEmail', 'engagementPush']) assert.equal(saved[field], true, field);
+  assert.equal((await models.NotificationConsent.findOne({ recipient: String(buyer._id), channel: 'marketingEmail' })).enabled, false);
+  const order = await makeOrder({ orderStatus: 'Delivered', deliveredAt: new Date(now - 6 * 86400000) });
+  await recordEvent(event('review.request', { source: 'order', sourceId: String(order._id) }));
+  await recordEvent(event('marketing.sale')); await expandEvents(now);
+  assert.equal(await models.NotificationDelivery.countDocuments({ event: 'review.request' }), 2);
+  assert.equal(await models.NotificationDelivery.countDocuments({ event: 'marketing.sale', channel: 'email' }), 0);
+  assert.equal(await models.NotificationDelivery.countDocuments({ event: 'marketing.sale', channel: 'push' }), 1);
+  await models.NotificationPreference.collection.insertOne({ recipient: String(other._id), audience: 'customer', marketingEmail: false, marketingPush: false, engagementEmail: false, engagementPush: false, categories: { shipping: { push: false } } });
+  const legacy = (await request('customer', '/preferences', undefined, other)).data.preferences;
+  for (const field of ['marketingEmail', 'marketingPush', 'engagementEmail', 'engagementPush']) assert.equal(legacy[field], false, field);
+  assert.equal(legacy.categories.shipping.push, false);
+  assert.equal(legacy.categories.shipping.email, true);
+  assert.deepEqual(legacy.categories.orders, { email: true, push: true });
+});
+
+test('every catalog type defaults to enabled and partial admin settings preserve default sound', async () => {
+  for (const [audience, account] of [['customer', buyer], ['admin', owner]]) {
+    const { preferences } = (await request(audience, '/preferences', undefined, account)).data;
+    for (const [event, definition] of Object.entries(NOTIFICATION_CATALOG).filter(([, definition]) => definition.audience === audience)) {
+      for (const channel of definition.channels.filter(channel => channel !== 'bell')) {
+        assert.equal(preferences.categories[definition.category][channel], true, `${event} ${channel}`);
+        assert.equal(optedIn(definition, channel, null), true, `${event} ${channel} without settings`);
+      }
+    }
+  }
+  await request('admin', '/preferences', { timezone: 'UTC', categories: { stock: { email: false } } }, owner);
+  const partial = (await request('admin', '/preferences', undefined, owner)).data.preferences;
+  assert.equal(partial.sound, true);
+  assert.deepEqual(partial.categories.stock, { email: false, push: true });
+  assert.deepEqual(partial.categories.orders, { email: true, push: true });
+  await request('admin', '/preferences', { sound: false }, owner);
+  assert.equal((await request('admin', '/preferences', undefined, owner)).data.preferences.sound, false);
+  await request('admin', '/preferences', { timezone: 'Asia/Kolkata' }, owner);
+  assert.equal((await request('admin', '/preferences', undefined, owner)).data.preferences.sound, false);
 });
 
 test('admin permission routing, revocation and campaign authorization use current permissions', async () => {
@@ -317,13 +382,17 @@ test('standards-based push encrypts a neutral payload and records provider accep
 });
 
 test('email unsubscribe requires a scoped action and queued campaigns recheck consent', async () => {
-  await request('customer', '/preferences', { marketingEmail: true });
+  assert.equal(await models.NotificationPreference.countDocuments(), 0);
   const token = scopedToken('unsubscribe', { recipient: String(buyer._id), audience: 'customer', category: 'marketing', channel: 'email' });
   const view = await fetch(`${base}/api/notifications/unsubscribe?token=${token}`); assert.equal(view.status, 200);
   assert.equal((await request('customer', '/preferences')).data.preferences.marketingEmail, true);
   const submitted = await fetch(base + '/api/notifications/unsubscribe', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ token }) }); assert.equal(submitted.status, 200);
   assert.equal((await request('customer', '/preferences')).data.preferences.marketingEmail, false);
+  assert.equal((await request('customer', '/preferences')).data.preferences.marketingPush, true);
+  assert.equal((await request('customer', '/preferences')).data.preferences.engagementEmail, true);
   assert.equal((await models.NotificationConsent.findOne({ source: 'email-unsubscribe' })).enabled, false);
+  await recordEvent(event('marketing.sale')); await expandEvents(now);
+  assert.equal(await models.NotificationDelivery.countDocuments({ event: 'marketing.sale', channel: 'email' }), 0);
 });
 
 test('neutral catalog and click destinations exclude internal customer milestones and arbitrary redirects', async () => {
