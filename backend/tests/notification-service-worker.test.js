@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
+import { validNotificationLink } from '../../shared/notifications.js';
 const script = readFileSync(new URL('../../frontend/public/notification-sw.js', import.meta.url), 'utf8');
 function worker() {
   const handlers = {}, cache = new Map(), shown = [], opened = [], clicks = [], clients = [];
@@ -34,6 +35,22 @@ test('service worker accepts only same-origin allowlisted destinations and recor
 test('admin and storefront service workers stay identical and never intercept application fetches', () => {
   assert.equal(readFileSync(new URL('../../admin/public/notification-sw.js', import.meta.url), 'utf8'), script);
   assert.doesNotMatch(script, /addEventListener\(['"]fetch/);
+});
+
+test('customer history destinations display a push and open history while invalid routes remain blocked', async () => {
+  const app = worker(); await app.bind('session-a');
+  for (const link of ['/notifications', '/notifications?category=orders']) {
+    assert.equal(validNotificationLink(link, 'customer'), true);
+    await app.push({ ...payload, link });
+    await app.trigger('notificationclick', { notification: app.shown.at(-1) });
+  }
+  assert.equal(app.shown.length, 2);
+  assert.deepEqual(app.opened, ['https://shop.example.test/notifications', 'https://shop.example.test/notifications?category=orders']);
+  for (const link of ['/notifications/../orders', '/notifications.evil', '//evil.test/notifications', 'https://evil.test/notifications']) {
+    assert.equal(validNotificationLink(link, 'customer'), false);
+    await app.push({ ...payload, link });
+  }
+  assert.equal(app.shown.length, 2);
 });
 
 test('accepted pushes request normal notification sound and immediately notify open app windows', async () => {

@@ -115,6 +115,19 @@ test('customer bell shows unread count, supports native dialog, pagination and r
   expect(state.customer.every(row => row.readAt)).toBe(true); expect(state.errors).toEqual([]);
 });
 
+test('customer history destinations open notification history from the bell', async ({ page, context }) => {
+  const state = await mockApp(context);
+  state.customer = [{ ...item(801), link: '/notifications', title: 'Test push notification' }];
+  await page.goto(shop + '/profile');
+  await page.getByRole('button', { name: 'Notifications, 1 unread', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Notifications', exact: true });
+  await dialog.getByRole('button', { name: 'View update', exact: true }).click();
+  await expect(page).toHaveURL(shop + '/notifications');
+  await expect(page.getByRole('region', { name: 'Your notifications' }).getByText('Test push notification', { exact: true })).toBeVisible();
+  expect(state.customer[0].readAt).toBeTruthy();
+  expect(state.errors).toEqual([]);
+});
+
 test('customer history hides settings and the bell stays beside Help on desktop and mobile', async ({ page, context }) => {
   const state = await mockApp(context, { count: 0, permission: 'denied' });
   await page.goto(shop + '/notifications');
