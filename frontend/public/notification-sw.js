@@ -16,7 +16,7 @@ self.addEventListener('message', event => {
 function safeLink(link, audience) {
   if (typeof link !== 'string' || !link.startsWith('/') || link.startsWith('//')) return null;
   const url = new URL(link, self.location.origin);
-  const allowed = audience === 'admin' ? /^\/(orders|list|return-requests|refund-requests|tickets|reviews|notifications)?$/ : /^\/(order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe)$/;
+  const allowed = audience === 'admin' ? /^\/(orders|list|return-requests|refund-requests|tickets|reviews|notifications)?$/ : /^\/(order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe|notifications)$/;
   return url.origin === self.location.origin && allowed.test(link.split('?')[0]) && allowed.test(url.pathname) ? url.href : null;
 }
 self.addEventListener('push', event => event.waitUntil((async () => {

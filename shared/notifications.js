@@ -49,4 +49,4 @@ export const NOTIFICATION_CATEGORIES = ['account', 'orders', 'shipping', 'return
 export const ADMIN_NOTIFICATION_PAGES = ['/', '/orders', '/list', '/return-requests', '/refund-requests', '/tickets', '/reviews', '/notifications'];
 export const validNotificationLink = (link, audience) => typeof link === 'string' && (audience === 'admin'
   ? /^\/(?:orders|list|return-requests|refund-requests|tickets|reviews|notifications)?(?:\?[a-zA-Z0-9_=&%-]*)?$/
-  : /^\/(?:order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe)(?:\?[a-zA-Z0-9_=&%-]*)?$/).test(link);
+  : /^\/(?:order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe|notifications)(?:\?[a-zA-Z0-9_=&%-]*)?$/).test(link);
