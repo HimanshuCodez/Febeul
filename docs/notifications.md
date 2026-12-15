@@ -44,6 +44,8 @@ Admin feeds include unread counts grouped by destination page across all unread 
 
 Both app roots automatically request native browser notification permission on the first trusted click or Enter/Space activation, including before sign-in. The request stays inside that gesture so browsers can display their own permission popup. Allowed/blocked browsers are not asked again; dismissed requests have a seven-day cooldown. Guests are attached to a push subscription only after signing in. Existing account/device opt-outs remain disabled. Concurrent permission requests and subscription binding are coalesced. Browser policy may still use quiet permission UI or suppress a prompt. Admin Settings remains available for manual retry; customers can allow blocked notifications through browser site settings. The native permission choice controls device push and does not create an email consent record.
 
+Device registration also observes permission changes made in browser site controls. The bell and history share one registration controller per authenticated session. A failed connection retries while visible every 30 seconds, on focus, and when the network returns; successful connections stop rebinding. Browsers without permission-change events use those fallback checks. Connection failures appear in notification history with a Retry browser notifications action, while customer preference forms stay hidden. Logout, account switching, and saved device opt-outs remain respected. Production customer registration accepts both `https://febeul.com` and `https://www.febeul.com` when either is the configured storefront; unrelated sites and admin origins remain separate, and the request Origin must match the submitted origin.
+
 ## Configuration
 
 | Variable | Purpose |
@@ -97,7 +99,7 @@ Implementation files:
 
 - `backend/notifications/{outbox,events,models,policy,transport,worker,schedule,routes,indexes,cli}.js`.
 - Existing `backend/{server.js,package.json,package-lock.json,.env.example}`, five source models, `middleware/adminAuth.js`, `controllers/{orderController,adminController}.js`, `utils/{orderNotifications,sendEmail,sendTemplateEmail,emailTemplates}.js`. The existing email helper now initializes Resend lazily and returns a failed-send result if credentials are missing; this permits bell-only startup without falsely claiming an OTP was sent.
-- `shared/{notifications.js,notificationClient.js,notificationSound.js,NotificationPermission.js,NotificationCenter.js,notifications.css,emailTemplates.js}`.
+- `shared/{notifications.js,notificationClient.js,notificationRegistration.js,notificationSound.js,NotificationPermission.js,NotificationCenter.js,notifications.css,emailTemplates.js}`.
 - `frontend/src/{App.jsx,Pages/Profile.jsx,components/Navbar.jsx,components/NotificationCenter.jsx,store/authStore.js}`.
 - `admin/src/{App.jsx,components/Navbar.jsx,components/Sidebar.jsx,components/NotificationCenter.jsx,components/UnreadCountBadge.jsx,components/UnreadTicketBadge.jsx,hooks/useTicketNotifications.js,pages/Orders.jsx,pages/ReturnRequests.jsx,pages/Tickets.jsx}`.
 - Both apps' `index.html`, `vercel.json`, `public/{notification-sw.js,manifest.webmanifest,notification-icon.svg}`. Service workers only handle push/session/click events and do not intercept fetches or replace application caching.
@@ -131,6 +133,8 @@ The sidebar activity badges passed 34 backend notification checks, 23 browser ch
 The simplified customer history and enabled defaults passed 36 backend notification checks, 23 browser checks, targeted lint, and both production builds. Coverage includes delivery without a preference record, partial settings and legacy opt-outs, unsubscribe without prior settings, retained admin settings, automatic browser registration, and bell placement beside Help at 1280, 390, and 320 pixels. Default quiet-hour handling accepts a missing preference record. Provider calls were mocked, databases were disposable, and no real notifications were sent.
 
 Explicit defaults for every category and admin sound passed 37 backend notification checks and 23 browser checks. Every catalog event's supported channels are checked against both the preferences API and delivery policy; partial admin settings retain default sound, and saved sound/category opt-outs remain respected. Admin category controls start checked. These tests use disposable databases and mocked providers and send no real notifications.
+
+Registration recovery passed 39 backend notification checks, 28 browser checks, targeted shared lint, and both production builds. New coverage includes permission enabled through browser site controls without reloading, focus fallback without permission-change events, a visible retry after a failed registration, automatic retry followed by a stable connection, preserved customer device opt-out, and production storefront origin aliases with rejected lookalikes/header mismatches/admin crossover. Provider calls were mocked and databases were disposable. The live customer account still had no registered push device during the final read-only check; the code changes require backend and app deployment before retesting that browser.
 
 ## Remaining configuration and device checks
 

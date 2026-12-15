@@ -7,7 +7,7 @@ import userModel from '../models/userModel.js';
 import { Notification, NotificationPreference, NotificationConsent, NotificationDelivery, NotificationEvent, NotificationCampaign, PushSubscription } from './models.js';
 import { notificationsEnabled, digest } from './outbox.js';
 import { adminIdentity, notificationPreferences } from './policy.js';
-import { emailReady, pushReady, readScopedToken, applicationOrigin } from './transport.js';
+import { emailReady, pushReady, readScopedToken, applicationOrigin, applicationOrigins } from './transport.js';
 import { eventLink } from './events.js';
 import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES, ADMIN_NOTIFICATION_PAGES } from '../../shared/notifications.js';
 
@@ -97,7 +97,7 @@ for (const audience of ['customer', 'admin']) {
       endpoint = new URL(subscription.endpoint); origin = new URL(body.origin).origin;
       const hosts = ['fcm.googleapis.com', 'updates.push.services.mozilla.com', 'web.push.apple.com', 'wns2-par02p.notify.windows.com'];
       if (endpoint.protocol !== 'https:' || endpoint.port || endpoint.username || endpoint.password || endpoint.hash || !(hosts.includes(endpoint.hostname) || endpoint.hostname.endsWith('.push.services.mozilla.com') || endpoint.hostname.endsWith('.notify.windows.com')) || endpoint.href.length > 4096) throw new Error();
-      if ((req.headers.origin && req.headers.origin !== origin) || (origin !== applicationOrigin(audience) && !(process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))) throw new Error();
+      if ((req.headers.origin && req.headers.origin !== origin) || (!applicationOrigins(audience).includes(origin) && !(process.env.NODE_ENV !== 'production' && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(origin)))) throw new Error();
       for (const [key, bytes] of [['p256dh', 65], ['auth', 16]]) if (typeof subscription.keys?.[key] !== 'string' || !/^[A-Za-z0-9_-]+={0,2}$/.test(subscription.keys[key]) || Buffer.from(subscription.keys[key], 'base64url').length !== bytes) throw new Error();
       ECDH.convertKey(Buffer.from(subscription.keys.p256dh, 'base64url'), 'prime256v1');
       if (typeof body.device !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(body.device)) throw new Error();

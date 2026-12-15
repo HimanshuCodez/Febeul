@@ -19,6 +19,11 @@ export const pushReady = () => Boolean(process.env.VAPID_PUBLIC_KEY && process.e
 export const scopedToken = (purpose, claims) => signToken({ purpose, ...claims }, 'notification', '90d');
 export const readScopedToken = (token, purpose) => { const claims = verifyToken(token, 'notification'); if (claims.purpose !== purpose) throw new Error('Invalid scope'); return claims; };
 export const applicationOrigin = audience => new URL(audience === 'admin' ? process.env.ADMIN_URL || 'http://localhost:5174' : process.env.STOREFRONT_URL || 'http://localhost:5173').origin;
+export function applicationOrigins(audience) {
+  const origin = applicationOrigin(audience);
+  const storefront = ['https://febeul.com', 'https://www.febeul.com'];
+  return audience === 'customer' && storefront.includes(origin) ? storefront : [origin];
+}
 export async function sendNotificationEmail(job, event, account, now = new Date()) {
   if (!emailReady()) return { status: 'disabled', code: 'EMAIL_NOT_CONFIGURED' };
   const definition = NOTIFICATION_CATALOG[job.event];

@@ -194,6 +194,28 @@ test('device subscriptions switch accounts without exposing endpoints or keys, d
   assert.equal((await subscribe(buyer, 'customer', 'https://example.test/private')).status, 400);
 });
 
+test('production storefront subscriptions accept the Febeul apex and www origins', async () => {
+  const previousEnvironment = process.env.NODE_ENV;
+  try {
+    process.env.NODE_ENV = 'production';
+    for (const [configured, origin] of [['https://febeul.com', 'https://www.febeul.com'], ['https://www.febeul.com', 'https://febeul.com']]) {
+      process.env.STOREFRONT_URL = configured;
+      const response = await request('customer', '/subscribe', { origin, device: 'local-origin-test-0001', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/local-origin-test', keys: { p256dh: webpush.generateVAPIDKeys().publicKey, auth: randomBytes(16).toString('base64url') } } }, buyer, { Origin: origin });
+      assert.equal(response.status, 200);
+      assert.equal((await models.PushSubscription.findOne({ recipient: String(buyer._id), active: true })).origin, origin);
+    }
+  } finally { process.env.NODE_ENV = previousEnvironment; }
+});
+
+test('storefront origin aliases reject lookalikes, mismatched headers and admin crossover', async () => {
+  process.env.STOREFRONT_URL = 'https://www.febeul.com';
+  const payload = origin => ({ origin, device: 'local-origin-test-0001', subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/local-origin-test', keys: { p256dh: webpush.generateVAPIDKeys().publicKey, auth: randomBytes(16).toString('base64url') } } });
+  assert.equal((await request('customer', '/subscribe', payload('https://febeul.com.attacker.test'), buyer, { Origin: 'https://febeul.com.attacker.test' })).status, 400);
+  assert.equal((await request('customer', '/subscribe', payload('https://www.febeul.com'), buyer, { Origin: 'https://febeul.com' })).status, 400);
+  assert.equal((await request('admin', '/subscribe', payload('https://www.febeul.com'), owner, { Origin: 'https://www.febeul.com' })).status, 400);
+  assert.equal(await models.PushSubscription.countDocuments(), 0);
+});
+
 test('admin page counts cover all unread history and remain independent of feed filters and pagination', async () => {
   const recipient = String(owner._id), createdAt = new Date(Date.now() - 60000);
   const row = (key, link, extra = {}) => ({ recipient, audience: 'admin', eventKey: key, event: 'admin.order', category: 'orders', permission: '/orders', title: 'Activity update', body: 'Review this activity.', link, createdAt, ...extra });

@@ -3,9 +3,9 @@ const shop = 'http://127.0.0.1:5177', admin = 'http://127.0.0.1:5178';
 const adminPage = event => event.startsWith('admin.stock') ? '/list' : event === 'admin.message' ? '/tickets' : event.startsWith('admin.review') ? '/reviews' : /admin\.(refund|return|critical|lost)/.test(event) ? '/return-requests' : event === 'admin.test' ? '/notifications' : event === 'admin.digest' ? '/' : '/orders';
 const item = (index, event = 'order.placed') => ({ _id: String(index).padStart(24, '0'), event, category: event.startsWith('admin.stock') ? 'stock' : 'orders', priority: 'high', title: event === 'admin.order' ? 'New order' : `Order update ${index}`, body: 'Your order has an update. Sign in for details.', link: event.startsWith('admin.') ? adminPage(event) : '/order-detail/650000000000000000000011', createdAt: new Date(Date.now() - index * 60000).toISOString() });
 const prefs = { marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true, sound: false, categories: {}, timezone: 'Asia/Kolkata', quietStart: 21, quietEnd: 9 };
-async function mockApp(context, { signedIn = true, role = 'admin', count = 24, permission = 'default', decision = 'denied', holdSubscribe = false } = {}) {
-  const state = { calls: [], errors: [], fail: false, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: { ...structuredClone(prefs), marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true }, admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [], ticketCounts: {} };
-  await context.addInitScript(({ signedIn, role, permission, decision, holdSubscribe }) => {
+async function mockApp(context, { signedIn = true, role = 'admin', count = 24, permission = 'default', decision = 'denied', holdSubscribe = false, permissionEvents = true } = {}) {
+  const state = { calls: [], errors: [], fail: false, subscribeFailures: 0, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: { ...structuredClone(prefs), marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true }, admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [], ticketCounts: {} };
+  await context.addInitScript(({ signedIn, role, permission, decision, holdSubscribe, permissionEvents }) => {
     if (signedIn && !localStorage.getItem('notification-test-logout')) { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', role); localStorage.setItem('userEmail', 'owner@notification.test'); localStorage.setItem('permissions', JSON.stringify(role === 'staff' ? ['/tickets'] : [])); }
     window.__sounds = 0; window.__permissionRequests = 0; window.__audioResumes = 0;
     window.__NativeAudioContext = window.AudioContext;
@@ -22,9 +22,20 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
       static async requestPermission() {
         window.__permissionRequests++; window.__permissionGestures.push(navigator.userActivation.isActive);
         localStorage.setItem('notification-test-permission', window.__notificationDecision);
+        window.__notificationPermissionStatus?.dispatchEvent(new Event('change'));
         return window.__notificationDecision;
       }
     } });
+    window.__permissionQueries = 0;
+    const permissionStatus = new EventTarget();
+    Object.defineProperty(permissionStatus, 'state', { get: () => Notification.permission === 'default' ? 'prompt' : Notification.permission });
+    window.__notificationPermissionStatus = permissionStatus;
+    window.__setNotificationPermission = value => { localStorage.setItem('notification-test-permission', value); permissionStatus.dispatchEvent(new Event('change')); };
+    Object.defineProperty(navigator, 'permissions', { configurable: true, value: { async query() {
+      window.__permissionQueries++;
+      if (!permissionEvents) throw new TypeError('Permission events unavailable');
+      return permissionStatus;
+    } } });
     let registered = false, subscription;
     const registration = { active: { postMessage() {} }, pushManager: {
       async getSubscription() { return subscription; },
@@ -39,7 +50,7 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
     serviceWorker.register = async () => { registered = true; window.__workerRegistrations++; return registration; };
     serviceWorker.ready = Promise.resolve(registration);
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker });
-  }, { signedIn, role, permission, decision, holdSubscribe });
+  }, { signedIn, role, permission, decision, holdSubscribe, permissionEvents });
   context.on('page', page => page.on('pageerror', error => state.errors.push(error.message)));
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
@@ -71,7 +82,10 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
           return route.fulfill({ json: { success: true, preferences: state.preferences[audience], categories: audience === 'admin' ? ['orders', 'stock'] : ['account', 'orders', 'engagement', 'marketing'], pushAvailable: true, emailAvailable: true, publicKey: 'test-public-key', devices: 0 } });
         }
         if (path === '/campaigns') return route.fulfill({ json: { success: true, campaigns: [{ _id: 'campaign-test', kind: 'sale', segment: 'luxe', status: 'completed' }], report: [{ _id: { campaignId: 'campaign-test', status: 'accepted' }, count: 3, clicks: 1 }] } });
-        if (path === '/subscribe') { state.subscriptions.push({ audience, token: req.headers().token, body }); return route.fulfill({ json: { success: true } }); }
+        if (path === '/subscribe') {
+          if (state.subscribeFailures > 0) { state.subscribeFailures--; return route.fulfill({ status: 503, json: { success: false, message: 'Device connection temporarily unavailable.' } }); }
+          state.subscriptions.push({ audience, token: req.headers().token, body }); return route.fulfill({ json: { success: true } });
+        }
         return route.fulfill({ json: { success: true } });
       }
       if (url.pathname === '/api/user/profile') return route.fulfill({ json: { success: true, user: { _id: '650000000000000000000001', name: 'Test Buyer', email: 'buyer@notification.test', addresses: [] } } });
@@ -312,6 +326,72 @@ for (const [audience, site] of [['customer', shop], ['admin', admin]]) {
     expect(state.errors).toEqual([]);
   });
 }
+
+test('customer registers after allowing notifications in browser site controls without reloading', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'denied' });
+  await page.goto(shop + '/notifications');
+  await expect.poll(() => page.evaluate(() => window.__permissionQueries)).toBeGreaterThan(0);
+  expect(state.subscriptions).toHaveLength(0);
+  await page.evaluate(() => window.__setNotificationPermission('granted'));
+  await expect.poll(() => state.subscriptions.filter(row => row.audience === 'customer').length).toBe(1);
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  expect(await page.evaluate(() => window.__workerRegistrations)).toBe(1);
+  await expect(page.getByRole('region', { name: 'Your notifications' }).getByRole('button', { name: 'Settings', exact: true })).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('focus retries customer registration when permission change events are unavailable', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'denied', permissionEvents: false });
+  await page.goto(shop + '/notifications');
+  await expect.poll(() => page.evaluate(() => window.__permissionQueries)).toBeGreaterThan(0);
+  await page.evaluate(() => { window.__setNotificationPermission('granted'); window.dispatchEvent(new Event('focus')); });
+  await expect.poll(() => state.subscriptions.length).toBe(1);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  expect(state.subscriptions).toHaveLength(1);
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('customer registration errors offer a retry without exposing notification settings', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'granted' }); state.subscribeFailures = 1;
+  await page.goto(shop + '/notifications');
+  const center = page.getByRole('region', { name: 'Your notifications' });
+  await expect(center.getByRole('alert')).toContainText('We couldn’t connect browser notifications');
+  expect(state.subscriptions).toHaveLength(0);
+  await center.getByRole('button', { name: 'Retry browser notifications', exact: true }).click();
+  await expect.poll(() => state.subscriptions.length).toBe(1);
+  await expect(center.getByRole('alert')).toHaveCount(0);
+  await expect(center.locator('input, select, fieldset')).toHaveCount(0);
+  expect(state.calls.filter(call => call.path.endsWith('/customer/subscribe'))).toHaveLength(2);
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('failed customer registration retries automatically and stops rebinding after success', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'granted' }); state.subscribeFailures = 1;
+  await page.clock.install();
+  await page.goto(shop + '/notifications');
+  const center = page.getByRole('region', { name: 'Your notifications' });
+  await expect(center.getByRole('alert')).toBeVisible();
+  await page.clock.fastForward(30000);
+  await expect.poll(() => state.subscriptions.length).toBe(1);
+  await expect(center.getByRole('alert')).toHaveCount(0);
+  await page.clock.fastForward(60000);
+  expect(state.subscriptions).toHaveLength(1);
+  expect(await page.evaluate(() => window.__workerRegistrations)).toBe(2);
+  expect(state.errors).toEqual([]);
+});
+
+test('customer registration retries preserve an existing device opt-out', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'granted' });
+  await context.addInitScript(() => localStorage.setItem('febeul-push:customer:unknown', 'disabled'));
+  await page.goto(shop + '/notifications');
+  await expect.poll(() => page.evaluate(() => window.__permissionQueries)).toBeGreaterThan(0);
+  await page.evaluate(() => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('online')); window.__setNotificationPermission('granted'); });
+  expect(state.subscriptions).toHaveLength(0);
+  expect(await page.evaluate(() => localStorage.getItem('febeul-push:customer:unknown'))).toBe('disabled');
+  expect(state.errors).toEqual([]);
+});
 
 test('already blocked browsers are not repeatedly asked for permission', async ({ page, context }) => {
   const state = await mockApp(context, { permission: 'denied' });

@@ -1,7 +1,7 @@
 export async function notificationRequest(api, audience, token, path, body) {
   const response = await fetch(`${api}/api/notifications/${audience}${path}`, { method: body === undefined ? 'GET' : 'POST', headers: { token, ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) });
   const data = await response.json();
-  if (!response.ok || !data.success) { const error = new Error(data.message || 'Could not load notifications. Please try again.'); error.code = data.code; throw error; }
+  if (!response.ok || !data.success) { const error = new Error(data.message || 'Could not load notifications. Please try again.'); error.code = data.code; error.status = response.status; throw error; }
   if (audience === 'admin' && ['/read', '/read-page'].includes(path)) window.dispatchEvent(new Event('febeul-admin-notifications-changed'));
   return data;
 }
@@ -58,6 +58,7 @@ export async function bindNotificationDevice({ api, audience, token, publicKey, 
     }
     registration.active?.postMessage({ type: 'febeul-notification-session', audience, binding });
     localStorage.setItem(accountKey(token, audience), 'enabled');
+    window.dispatchEvent(new CustomEvent('febeul-notification-device', { detail: { audience, enabled: true } }));
     return true;
   })();
   bindingRequests.set(key, bindingRequest);
@@ -66,6 +67,7 @@ export async function bindNotificationDevice({ api, audience, token, publicKey, 
 }
 export async function detachNotificationDevice({ api, audience, token, optOut = false }) {
   if (optOut && token) localStorage.setItem(accountKey(token, audience), 'disabled');
+  if (localStorage.getItem('token') === token) window.dispatchEvent(new CustomEvent('febeul-notification-device', { detail: { audience, enabled: false } }));
   await workerMessage(audience, null).catch(() => {});
   if (token && localStorage.getItem('febeul-notification-device')) await notificationRequest(api, audience, token, '/detach', { device: device() }).catch(() => {});
 }
@@ -78,7 +80,7 @@ export function beginNotificationSession(options) {
     const result = await notificationRequest(options.api, options.audience, options.token, '/preferences');
     if (result.pushAvailable && localStorage.getItem('token') === options.token) return bindNotificationDevice({ ...options, publicKey: result.publicKey });
     return false;
-  })().catch(() => false);
+  })();
   const pending = session.finally(() => { if (sessionRequests.get(key) === pending) sessionRequests.delete(key); });
   sessionRequests.set(key, pending);
   return pending;

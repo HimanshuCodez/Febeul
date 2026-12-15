@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types -- Both apps supply this shared factory's props. */
 // React is supplied by each app, avoiding cross-app React 18/19 duplication.
-import { notificationRequest, bindNotificationDevice, detachNotificationDevice, beginNotificationSession, pushSupported } from './notificationClient.js';
+import { notificationRequest, bindNotificationDevice, detachNotificationDevice, pushSupported } from './notificationClient.js';
+import { watchNotificationRegistration } from './notificationRegistration.js';
 import { validNotificationLink } from './notifications.js';
 import { createNotificationSound } from './notificationSound.js';
 export function createNotificationCenter(React, createPortal) {
@@ -9,6 +10,8 @@ export function createNotificationCenter(React, createPortal) {
     const showSettings = audience === 'admin';
     const [open, setOpen] = useState(mode === 'page'), [items, setItems] = useState([]), [unread, setUnread] = useState(0), [next, setNext] = useState(null);
     const [error, setError] = useState(''), [loading, setLoading] = useState(false), [category, setCategory] = useState(''), [settings, setSettings] = useState(null), [tab, setTab] = useState('history'), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [campaigns, setCampaigns] = useState(null);
+    const [deviceConnection, setDeviceConnection] = useState(null);
+    const deviceRegistration = useRef(null);
     const dialog = useRef(null), seen = useRef(null), sound = useRef(false), interacted = useRef(false), player = useRef(null), mountedToken = useRef(token), refreshVersion = useRef(0);
     mountedToken.current = token;
     const request = useCallback((path, body) => notificationRequest(api, audience, token, path, body), [api, audience, token]);
@@ -63,16 +66,17 @@ export function createNotificationCenter(React, createPortal) {
         void load();
       };
       const visible = () => { if (document.visibilityState === 'visible') void load(); };
-      const allowed = event => {
-        if (mode === 'bell' && event.detail?.audience === audience) void beginNotificationSession({ api, audience, token });
-      };
       void load();
       window.addEventListener('febeul-notification-preferences', changed);
-      window.addEventListener('febeul-notification-permission', allowed);
       document.addEventListener('visibilitychange', visible);
-      if (mode === 'bell') void beginNotificationSession({ api, audience, token });
-      return () => { active = false; window.removeEventListener('febeul-notification-preferences', changed); window.removeEventListener('febeul-notification-permission', allowed); document.removeEventListener('visibilitychange', visible); };
+      return () => { active = false; window.removeEventListener('febeul-notification-preferences', changed); document.removeEventListener('visibilitychange', visible); };
     }, [request, api, audience, token, mode]);
+    useEffect(() => {
+      if (!token) return;
+      const registration = watchNotificationRegistration({ api, audience, token }, setDeviceConnection);
+      deviceRegistration.current = registration;
+      return () => { deviceRegistration.current = null; registration.stop(); };
+    }, [api, audience, token]);
     useEffect(() => {
       if (mode !== 'bell' || !open) return;
       const node = dialog.current, previous = document.activeElement;
@@ -117,6 +121,7 @@ export function createNotificationCenter(React, createPortal) {
       h('header', { className: 'nf-header' }, h('div', null, h('h2', null, 'Notifications'), h('p', { 'aria-live': 'polite' }, `${unread} unread`)), mode === 'bell' && h('button', { type: 'button', 'aria-label': 'Close notifications', onClick: () => setOpen(false) }, '✕')),
       showSettings && h('nav', { className: 'nf-tabs', 'aria-label': 'Notification views' }, ...[['history', 'History'], ['settings', 'Settings'], ...(canCampaign ? [['campaigns', 'Campaigns']] : [])].map(([value, label]) => h('button', { type: 'button', key: value, 'aria-pressed': tab === value, onClick: () => setTab(value) }, label))),
       error && h('div', { role: 'alert', className: 'nf-error' }, error, h('button', { type: 'button', onClick: () => void refresh() }, 'Retry')),
+      deviceConnection?.message && h('div', { role: 'alert', className: 'nf-error' }, deviceConnection.message, h('button', { type: 'button', disabled: deviceConnection.status === 'connecting', onClick: () => deviceRegistration.current?.retry() }, 'Retry browser notifications')),
       notice && h('p', { role: 'status', className: 'nf-notice' }, notice),
       showSettings && tab === 'settings' ? preferences || h('p', null, 'Notification settings are unavailable.') : showSettings && tab === 'campaigns' ? campaignPanel : h('div', null,
         h('div', { className: 'nf-actions nf-toolbar' }, audience === 'admin' && h('label', null, 'Category ', h('select', { value: category, onChange: event => setCategory(event.target.value) }, h('option', { value: '' }, 'All'), ...(settings?.categories || []).map(value => h('option', { value, key: value }, value)))), h('button', { type: 'button', disabled: busy || !unread, onClick: () => act(async () => { await request('/read', { all: true }); await refresh(); }) }, 'Mark all as read')),
