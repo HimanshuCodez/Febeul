@@ -7,7 +7,7 @@
 // handlers only ever record what happened, never what it should now be called.
 
 import orderModel from '../models/orderModel.js';
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage, sendMediaError } from '../services/mediaStorage.js';
 import {
     getReturnSettings,
     buildAdminReturnView,
@@ -297,8 +297,8 @@ const submitQualityCheck = async (req, res) => {
 
         const photoUrls = [];
         for (const file of files) {
-            const uploaded = await cloudinary.uploader.upload(file.path, { resource_type: 'image' });
-            photoUrls.push(uploaded.secure_url);
+            const uploaded = await mediaStorage.upload(file.path, { folder: 'returns' });
+            photoUrls.push(uploaded.url);
         }
 
         rt.qcResult = result;
@@ -315,6 +315,7 @@ const submitQualityCheck = async (req, res) => {
 
         await respondWithOrder(res, order, `Quality check recorded as ${result}.`);
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Unable to complete request." });
     }

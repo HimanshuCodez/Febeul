@@ -4,6 +4,9 @@
   "main": "server.js",
   "type": "module",
   "scripts": {
+    "media:check": "node scripts/check-imagekit.js",
+    "media:migrate": "node scripts/migrate-imagekit.js",
+    "test:media": "node --test tests/media-storage.test.js tests/media-migration.test.js tests/cms-gif-upload.test.js tests/product-uploads.test.js",
     "notifications:worker": "node notifications/cli.js",
     "notifications:once": "node notifications/cli.js --once",
     "notifications:indexes": "node notifications/cli.js --indexes",
@@ -23,9 +26,9 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@imagekit/nodejs": "^7.15.0",
     "axios": "^1.13.2",
     "bcrypt": "^6.0.0",
-    "cloudinary": "^2.4.0",
     "cors": "^2.8.5",
     "dotenv": "^16.4.5",
     "express": "^4.19.2",

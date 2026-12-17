@@ -1,5 +1,5 @@
 const escapeRegex = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-import { v2 as cloudinary } from "cloudinary"
+import { mediaStorage, sendMediaError, settleMediaUploads } from '../services/mediaStorage.js';
 import productModel from "../models/productModel.js"
 import { orderProductImages } from '../../shared/productUploads.js';
 import { validateProductRequest } from '../utils/productValidation.js';
@@ -25,12 +25,12 @@ const addProduct = async (req, res) => {
             }
         });
 
-        let processedVariations = await Promise.all(variations.map(async (variation, v_idx) => {
+        let processedVariations = await settleMediaUploads(variations.map(async (variation, v_idx) => {
             const imageFiles = filesGroupedByVariation[v_idx] || []; // Get files for this v_idx
-            let imagesUrl = await Promise.all(
+            let imagesUrl = await settleMediaUploads(
                 imageFiles.map(async (item) => {
-                    let result = await cloudinary.uploader.upload(item.path, { resource_type: 'image' });
-                    return result.secure_url;
+                    let result = await mediaStorage.upload(item.path, { folder: 'products' });
+                    return result.url;
                 })
             );
             return {
@@ -89,6 +89,7 @@ const addProduct = async (req, res) => {
         res.json({ success: true, message: "Product Added" });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Unable to complete request." });
     }
@@ -231,7 +232,7 @@ const updateProduct = async (req, res) => {
             }
         });
 
-        // Validate every gallery before uploading or deleting any images.
+        // Validate every gallery before uploading. Old images remain available to historical orders.
         try {
             variations.forEach((variation, index) => {
                 orderProductImages((variation.images || []).filter(image => typeof image === 'string'), filesGroupedByVariation[index] || [], variation.imageOrder);
@@ -240,22 +241,13 @@ const updateProduct = async (req, res) => {
             return res.status(400).json({ success: false, message: error.message });
         }
 
-        const incomingImageUrls = new Set(variations.flatMap(v => v.images).filter(img => typeof img === 'string'));
-        const existingImageUrls = product.variations.flatMap(v => v.images);
-        for (const imageUrl of existingImageUrls) {
-            if (!incomingImageUrls.has(imageUrl)) {
-                const publicId = imageUrl.split('/').pop().split('.')[0];
-                await cloudinary.uploader.destroy(publicId);
-            }
-        }
-
-        let processedVariations = await Promise.all(variations.map(async (variation, v_idx) => {
+        let processedVariations = await settleMediaUploads(variations.map(async (variation, v_idx) => {
             const newImageFiles = filesGroupedByVariation[v_idx] || []; // Get files for this v_idx
             
-            let newImagesUrl = await Promise.all(
+            let newImagesUrl = await settleMediaUploads(
                 newImageFiles.map(async (item) => {
-                    let result = await cloudinary.uploader.upload(item.path, { resource_type: 'image' });
-                    return result.secure_url;
+                    let result = await mediaStorage.upload(item.path, { folder: 'products' });
+                    return result.url;
                 })
             );
 
@@ -308,6 +300,7 @@ const updateProduct = async (req, res) => {
 
         res.json({ success: true, message: "Product updated" });
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Unable to complete request." });
     }

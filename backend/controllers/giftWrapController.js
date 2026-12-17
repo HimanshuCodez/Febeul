@@ -1,5 +1,6 @@
 import giftWrapModel from "../models/giftWrapModel.js";
-import { v2 as cloudinary } from 'cloudinary';
+import orderModel from '../models/orderModel.js';
+import { mediaStorage, sendMediaError } from '../services/mediaStorage.js';
 import fs from 'fs';
 
 // List all gift wraps
@@ -24,13 +25,13 @@ const addGiftWrap = async (req, res) => {
     }
 
     try {
-        const imageUpload = await cloudinary.uploader.upload(imageFile.path, { folder: "giftwraps" });
+        const imageUpload = await mediaStorage.upload(imageFile.path, { folder: "giftwraps" });
         fs.unlinkSync(imageFile.path); // remove temp file
 
         const newGiftWrap = new giftWrapModel({
             name,
             price: Number(price),
-            image: imageUpload.secure_url,
+            image: imageUpload.url,
             creator: {
                 name: req.userName || 'Admin',
                 email: req.userEmail || '',
@@ -42,6 +43,7 @@ const addGiftWrap = async (req, res) => {
         res.json({ success: true, message: "Gift Wrap Added", data: newGiftWrap });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Error adding gift wrap" });
     }
@@ -52,13 +54,14 @@ const removeGiftWrap = async (req, res) => {
     try {
         const { id } = req.body;
         const giftWrap = await giftWrapModel.findById(id);
-        if (giftWrap.image) {
-            const imageId = giftWrap.image.split('/').pop().replace(/\..*/, '');
-            await cloudinary.uploader.destroy("giftwraps/" + imageId);
+        if (!giftWrap) return res.status(404).json({ success: false, message: 'Gift wrap not found.' });
+        if (giftWrap.image && !await orderModel.exists({ 'giftWrap.image': giftWrap.image })) {
+            await mediaStorage.remove(giftWrap.image);
         }
         await giftWrapModel.findByIdAndDelete(id);
         res.json({ success: true, message: "Gift Wrap Removed" });
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Error" });
     }

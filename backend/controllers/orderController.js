@@ -117,7 +117,7 @@ const calculateOrderPricing = async (userId, items, paymentMethod, giftWrapData,
                 productId: "60d5ecb8b3b1c8e1e8e8e8e8", 
                 quantity: item.quantity,
                 name: item.name,
-                image: "https://res.cloudinary.com/dv5p6v6jx/image/upload/v1715414841/membership_icon.png",
+                image: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='12' fill='%23fff7ed'/%3E%3Ctext x='40' y='54' text-anchor='middle' font-size='42' fill='%2392400e'%3EL%3C/text%3E%3C/svg%3E",
                 price: mPrice,
                 sku: "LUXE-MEMBERSHIP",
                 discountAmount: 0

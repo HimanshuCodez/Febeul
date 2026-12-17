@@ -1,43 +1,14 @@
 import React, { useState, useEffect } from 'react';
-import { Heart, ShoppingCart, Eye, Sparkles, Tag, Star } from 'lucide-react';
+import { Heart, ShoppingCart, Eye, Sparkles, Star } from 'lucide-react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion as Motion, AnimatePresence } from 'framer-motion';
 import useAuthStore from '../store/authStore';
 import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { getProductLink } from '../utils/productLinks';
+import ProductCouponBadges from './ProductCouponBadges';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
-
-// Global cache to avoid redundant API calls across multiple ProductCard instances
-// mounting at once. Short TTL so coupons created/edited in admin (e.g. made
-// SKU-specific) show up without requiring a full page reload of an already-open tab.
-const COUPONS_CACHE_TTL_MS = 60000;
-let couponsCache = null;
-let couponsCacheTime = 0;
-let couponsPromise = null;
-
-const fetchActiveCoupons = async () => {
-  if (couponsCache && Date.now() - couponsCacheTime < COUPONS_CACHE_TTL_MS) return couponsCache;
-  if (couponsPromise) return couponsPromise;
-
-  couponsPromise = axios.get(`${backendUrl}/api/coupon/active`)
-    .then(res => {
-      couponsPromise = null;
-      if (res.data.success) {
-        couponsCache = res.data.coupons;
-        couponsCacheTime = Date.now();
-        return couponsCache;
-      }
-      return [];
-    })
-    .catch(() => {
-      couponsPromise = null;
-      return [];
-    });
-
-  return couponsPromise;
-};
 
 const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
   const [isHovered, setIsHovered] = useState(false);
@@ -46,7 +17,6 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
     const idx = initialSku ? (product.variations || []).findIndex(v => v.sku === initialSku) : -1;
     return idx === -1 ? 0 : idx;
   });
-  const [activeCoupons, setActiveCoupons] = useState([]);
 
   const { user, token, isAuthenticated, fetchWishlistCount } = useAuthStore();
   const navigate = useNavigate();
@@ -61,14 +31,6 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
       toast.error("This is a Luxe Prive product. Please become a Luxe Member to view.");
     }
   };
-
-  useEffect(() => {
-    const loadCoupons = async () => {
-      const coupons = await fetchActiveCoupons();
-      setActiveCoupons(coupons);
-    };
-    loadCoupons();
-  }, []);
 
   useEffect(() => {
     const checkWishlist = async () => {
@@ -123,7 +85,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
           onWishlistToggle(newWishlistState, sku);
         }
       }
-    } catch (error) {
+    } catch {
       toast.error("Failed to update wishlist.");
     }
   };
@@ -144,35 +106,8 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
   const defaultImage = activeVariation.images?.[0] || product.variations?.[0]?.images?.[0];
   const hoverImage = activeVariation.images?.[1] || defaultImage;
 
-  const getBestCouponPrice = () => {
-    const sku = activeVariation.sku;
-    if (!displayPrice || !sku || !activeCoupons.length) return null;
-
-    let maxDiscount = 0;
-    activeCoupons.forEach(coupon => {
-      const isApplicableSKU = !coupon.applicableSKUs || coupon.applicableSKUs.length === 0 || 
-        coupon.applicableSKUs.some(item => item.trim().toLowerCase() === sku.trim().toLowerCase());
-      const isMinAmountMet = displayPrice >= (coupon.minOrderAmount || 0);
-      const isLuxeMatch = coupon.userType !== 'luxe' || isLuxeMember;
-
-      if (isApplicableSKU && isMinAmountMet && isLuxeMatch) {
-        let discount = 0;
-        if (coupon.discountType === 'percentage') {
-          discount = (displayPrice * coupon.discountValue) / 100;
-        } else {
-          discount = coupon.discountValue;
-        }
-        if (discount > maxDiscount) maxDiscount = discount;
-      }
-    });
-
-    return maxDiscount > 0 ? displayPrice - maxDiscount : null;
-  };
-
-  const bestCouponPrice = getBestCouponPrice();
-
   return (
-    <motion.div
+    <Motion.div
       layout
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}
@@ -192,7 +127,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
           {/* Image Section */}
           <div className="relative aspect-[3/4] overflow-hidden bg-slate-100">
             <AnimatePresence mode="wait">
-              <motion.img
+              <Motion.img
                 key={isHovered ? hoverImage : defaultImage}
                 src={isHovered ? hoverImage : defaultImage}
                 alt={product.name}
@@ -205,7 +140,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
             </AnimatePresence>
 
             {/* Shimmer Overlay */}
-            <motion.div 
+            <Motion.div
               className="absolute inset-0 bg-gradient-to-tr from-white/20 to-transparent pointer-events-none"
               initial={{ x: '-100%' }}
               animate={isHovered ? { x: '100%' } : { x: '-100%' }}
@@ -214,7 +149,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
 
             {/* Action Buttons */}
             <div className="absolute top-4 right-4 flex flex-col gap-3 z-20">
-              <motion.button
+              <Motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 onClick={handleWishlistToggle}
@@ -226,9 +161,9 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
                 transition={{ delay: 0.1 }}
               >
                 <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-current' : ''}`} />
-              </motion.button>
+              </Motion.button>
 
-              <motion.button
+              <Motion.button
                 whileHover={{ scale: 1.1 }}
                 whileTap={{ scale: 0.9 }}
                 aria-label={`View ${product.name}`}
@@ -248,41 +183,41 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
                 transition={{ delay: 0.2 }}
               >
                 <Eye className="w-5 h-5" />
-              </motion.button>
+              </Motion.button>
             </div>
 
             {/* Badges */}
             <div className="absolute top-4 left-4 flex flex-col gap-2 pointer-events-none">
               {discount > 0 && (
-                <motion.span 
+                <Motion.span
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   className="bg-red-500 text-white px-3 py-1 text-[10px] font-black rounded-full shadow-lg tracking-wider"
                 >
                   {discount}% OFF
-                </motion.span>
+                </Motion.span>
               )}
               {product.isNewProduct && (
-                <motion.span 
+                <Motion.span
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.1 }}
                   className="bg-emerald-500 text-white px-3 py-1 text-[10px] font-black rounded-full shadow-lg tracking-wider flex items-center gap-1"
                 >
                   <Sparkles size={10} /> NEW
-                </motion.span>
+                </Motion.span>
               )}
             </div>
 
             {/* Luxe Indicator */}
             {product.isLuxePrive && (
-              <motion.div 
+              <Motion.div
                 className="absolute bottom-4 left-4 w-12 h-12"
                 animate={{ rotate: [0, 5, -5, 0] }}
                 transition={{ duration: 4, repeat: Infinity }}
               >
                 <img src="/luxeprive.png" alt="Luxe" className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(255,215,0,0.5)]" />
-              </motion.div>
+              </Motion.div>
             )}
           </div>
         </Link>
@@ -317,12 +252,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
                   <span className="text-xs text-gray-400 line-through font-medium">₹{displayMrp.toLocaleString('en-IN')}</span>
                 )}
               </div>
-              {bestCouponPrice && (
-                <div className="flex items-center gap-1.5 bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200 w-fit text-[10px] font-bold uppercase tracking-wider mt-0.5">
-                  <Tag size={10} className="fill-current text-emerald-600 shrink-0" />
-                  <span>Save ₹{(displayPrice - bestCouponPrice).toLocaleString('en-IN')} with coupon</span>
-                </div>
-              )}
+              <ProductCouponBadges sku={activeVariation.sku} />
             </div>
           </div>
           
@@ -331,7 +261,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
             {variations.length > 1 && (
                 <div className="flex items-center gap-1.5">
                     {variations.slice(0, 4).map((variation, index) => (
-                        <motion.button
+                        <Motion.button
                             key={index}
                             type="button"
                             aria-label={`Select ${variation.color || variation.sku}`}
@@ -357,7 +287,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
                                   />
                                 )}
                             </div>
-                        </motion.button>
+                        </Motion.button>
                     ))}
                     {variations.length > 4 && (
                       <span className="text-[10px] font-bold text-gray-400 ml-1">+{variations.length - 4}</span>
@@ -367,7 +297,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
           </div>
         </div>
       </div>
-    </motion.div>
+    </Motion.div>
   );
 };
 

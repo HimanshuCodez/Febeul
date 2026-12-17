@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { access, readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import express from 'express';
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage } from '../services/mediaStorage.js';
 import cmsRouter from '../routes/cmsRoute.js';
 import uploadMiddleware from '../middleware/multer.js';
 import errorHandler from '../middleware/errorHandler.js';
@@ -21,11 +21,11 @@ let server, base, uploader, received = [], files = [], providerError;
 const adminToken = () => adminTokenFor(process.env.ADMIN_EMAIL + process.env.ADMIN_PASSWORD);
 
 before(async () => {
-    uploader = mock.method(cloudinary.uploader, 'upload', async (path, options) => {
+    uploader = mock.method(mediaStorage, 'upload', async (path, options) => {
         const bytes = await readFile(path);
         received.push({ size: bytes.length, hash: digest(bytes), options });
         if (providerError) throw providerError;
-        return { secure_url: 'https://example.test/animated-banner.gif' };
+        return { url: 'https://example.test/animated-banner.gif' };
     });
     const app = express();
     app.use((req, res, next) => { res.on('finish', () => { if (req.file?.path) files.push(req.file.path); }); next(); });
@@ -59,7 +59,7 @@ test('authenticated GIF upload preserves every byte and requests no flattening t
     const result = await upload();
     assert.equal(result.status, 200);
     assert.equal(result.data.imageUrl, 'https://example.test/animated-banner.gif');
-    assert.deepEqual(received, [{ size: gif.length, hash: digest(gif), options: { resource_type: 'auto', timeout: 120000 } }]);
+    assert.deepEqual(received, [{ size: gif.length, hash: digest(gif), options: { folder: 'cms', timeout: 120000 } }]);
 });
 
 for (const mb of [6, 25, 50]) test('CMS accepts a ' + mb + ' MB GIF above the former limits without altering its bytes', async () => {
@@ -97,11 +97,11 @@ test('CMS retains authentication, staff permissions, byte checks and one-file li
     assert.equal(received.length, 0);
 });
 
-test('Cloudinary account size limits are explained separately from the website allowance', async () => {
+test('ImageKit account size limits are explained separately from the website allowance', async () => {
     providerError = { http_code: 400, message: 'File size too large. Maximum is 10485760. private-provider-detail' };
     const result = await upload();
     assert.equal(result.status, 413); assert.equal(result.data.code, 'MEDIA_PROVIDER_SIZE_LIMIT');
-    assert.match(result.data.message, /Cloudinary.*account/); assert.equal(result.data.message.includes('private-provider-detail'), false);
+    assert.match(result.data.message, /ImageKit.*account/); assert.equal(result.data.message.includes('private-provider-detail'), false);
 });
 
 test('provider timeouts and unexpected failures return useful errors without leaking diagnostics', async () => {
@@ -110,17 +110,22 @@ test('provider timeouts and unexpected failures return useful errors without lea
     providerError = { http_code: 401, message: 'private-api-secret' };
     const result = await upload();
     assert.equal(result.status, 502); assert.equal(result.data.code, 'MEDIA_PROVIDER_RESTRICTED');
-    assert.match(result.data.message, /Cloudinary.*account status/); assert.equal(result.data.message.includes('private-api-secret'), false);
+    assert.match(result.data.message, /ImageKit.*private key/); assert.equal(result.data.message.includes('private-api-secret'), false);
     providerError = { http_code: 500, message: 'private-api-secret' };
     const unexpected = await upload();
-    assert.equal(unexpected.status, 500); assert.equal(unexpected.data.message, 'Error uploading media. Please try again.');
+    assert.equal(unexpected.status, 502); assert.equal(unexpected.data.code, 'MEDIA_UPLOAD_FAILED'); assert.equal(unexpected.data.message.includes('private-api-secret'), false);
 });
 
-test('disabled Cloudinary actions and delivery restrictions are reported without logging the admin out', async () => {
-    for (const error of [{ http_code: 401, message: 'action is disabled for example-cloud' }, { http_code: 403, message: 'ACL deny' }]) {
+test('disabled ImageKit actions and delivery restrictions are reported without logging the admin out', async () => {
+    for (const error of [{ http_code: 401, message: 'action is disabled for example-cloud' }, { http_code: 403, message: 'account is disabled' }, { http_code: 401, error: { message: 'action is disabled for example-cloud' } }]) {
         providerError = error;
         const result = await upload();
-        assert.equal(result.status, 502); assert.equal(result.data.code, 'MEDIA_PROVIDER_RESTRICTED');
+        assert.equal(result.status, 502); assert.equal(result.data.code, 'MEDIA_PROVIDER_DISABLED');
+        assert.match(result.data.message, /disabled uploads/);
+        assert.match(result.data.message, /ImageKit dashboard/);
         assert.equal(result.data.message.includes('example-cloud'), false);
     }
+    providerError = { http_code: 403, message: 'ACL deny' };
+    const restricted = await upload();
+    assert.equal(restricted.status, 502); assert.equal(restricted.data.code, 'MEDIA_PROVIDER_RESTRICTED');
 });

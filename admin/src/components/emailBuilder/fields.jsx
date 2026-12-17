@@ -176,7 +176,7 @@ export const ImageInput = ({ label, hint, value, onChange, token, compact }) => 
   }
 
   return (
-    <Field label={label} hint={hint ?? (compact ? undefined : 'PNG, JPG or WEBP. Images are hosted on Cloudinary so they load in every inbox.')}>
+    <Field label={label} hint={hint ?? (compact ? undefined : 'PNG, JPG or WEBP. Images are hosted on ImageKit.')}>
       <div className='flex items-center gap-2'>
         {value ? (
           <img src={value} alt='' className={`${compact ? 'w-9 h-9' : 'w-12 h-12'} object-contain rounded-lg border border-gray-200 bg-gray-50 shrink-0`} />

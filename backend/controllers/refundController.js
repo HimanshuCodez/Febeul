@@ -3,7 +3,7 @@ import { processPrepaidRefund, processStripeRefund } from '../utils/paymentRefun
 import orderModel from "../models/orderModel.js";
 import userModel from "../models/userModel.js";
 import Razorpay from "razorpay";
-import { v2 as cloudinary } from "cloudinary";
+import { mediaStorage, sendMediaError } from '../services/mediaStorage.js';
 import { cancelShiprocketOrder } from "../utils/shiprocket.js";
 import { sendTemplateEmail } from "../utils/sendTemplateEmail.js";
 import { sendRefundCompletedEmail } from '../utils/orderNotifications.js';
@@ -216,8 +216,8 @@ const requestRefund = async (req, res) => {
         const imageUrls = [];
         if (uploadedImages) {
             for (const file of uploadedImages) {
-                const result = await cloudinary.uploader.upload(file.path, { resource_type: 'image' });
-                imageUrls.push(result.secure_url);
+                const result = await mediaStorage.upload(file.path, { folder: 'returns' });
+                imageUrls.push(result.url);
             }
         }
 
@@ -259,6 +259,7 @@ const requestRefund = async (req, res) => {
 
         res.json({ success: true, message: "Request submitted successfully." });
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         res.json({ success: false, message: "Unable to complete request." });
     }
 };

@@ -1,7 +1,7 @@
 import reviewModel from '../models/reviewModel.js';
 import productModel from '../models/productModel.js';
 import orderModel from '../models/orderModel.js';
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage, sendMediaError, settleMediaUploads } from '../services/mediaStorage.js';
 
 // Add new review
 const addReview = async (req, res) => {
@@ -32,10 +32,10 @@ const addReview = async (req, res) => {
 
         let imageUrls = [];
         if (files && files.length > 0) {
-            imageUrls = await Promise.all(
+            imageUrls = await settleMediaUploads(
                 files.map(async (file) => {
-                    const result = await cloudinary.uploader.upload(file.path, { resource_type: 'image' });
-                    return result.secure_url;
+                    const result = await mediaStorage.upload(file.path, { folder: 'reviews' });
+                    return result.url;
                 })
             );
         }
@@ -64,6 +64,7 @@ const addReview = async (req, res) => {
         res.json({ success: true, message: "Review added successfully!" });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Failed to add review" });
     }

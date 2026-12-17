@@ -4,7 +4,7 @@ import { outboxPlugin } from '../notifications/outbox.js';
 const messageSchema = new mongoose.Schema({
     sender: { type: String, enum: ['user', 'admin'], required: true },
     message: { type: String },
-    images: [{ type: String }], // Array to store Cloudinary image URLs for this specific message
+    images: [{ type: String }], // Array to store media image URLs for this specific message
     createdAt: { type: Date, default: Date.now }
 });
 
@@ -20,7 +20,7 @@ const ticketSchema = new mongoose.Schema({
     // so a reply arriving during a read acknowledgement remains unread.
     lastSeenByAdminMessageCount: { type: Number, default: 0, min: 0 },
     messages: [messageSchema],
-    images: [{ type: String }], // Array to store Cloudinary image URLs
+    images: [{ type: String }], // Array to store media image URLs
     type: { type: String, enum: ['support', 'appeal'], default: 'support' },
     appealDetails: {
         phone: { type: String },

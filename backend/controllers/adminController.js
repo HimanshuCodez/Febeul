@@ -5,7 +5,7 @@ import mailHistoryModel from '../models/mailHistoryModel.js';
 import mongoose from 'mongoose';
 import PDFDocument from 'pdfkit';
 import os from 'os';
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage } from '../services/mediaStorage.js';
 import { sendEmail } from '../utils/sendEmail.js';
 import { notificationsEnabled } from '../notifications/outbox.js';
 import { NotificationCampaign } from '../notifications/models.js';
@@ -782,7 +782,7 @@ export const getSkuStocks = async (req, res) => {
     }
 };
 
-// Controller to report current server (process/host) resource usage and Cloudinary storage usage
+// Controller to report current server (process/host) resource usage and ImageKit storage usage
 export const getSystemStats = async (req, res) => {
     try {
         const totalMemoryBytes = os.totalmem();
@@ -799,25 +799,9 @@ export const getSystemStats = async (req, res) => {
             processMemoryBytes: processMemory.rss,
         };
 
-        let cloudinaryUsage = null;
-        try {
-            const usage = await cloudinary.api.usage();
-            cloudinaryUsage = {
-                plan: usage.plan,
-                storageBytes: usage.storage?.usage ?? 0,
-                storageLimitBytes: usage.storage?.limit ?? null,
-                bandwidthBytes: usage.bandwidth?.usage ?? 0,
-                bandwidthLimitBytes: usage.bandwidth?.limit ?? null,
-                credits: usage.credits?.usage ?? null,
-                creditsLimit: usage.credits?.limit ?? null,
-                resourceCount: usage.resources ?? null,
-                derivedResourceCount: usage.derived_resources ?? null,
-            };
-        } catch (cloudError) {
-            console.error('Error fetching Cloudinary usage:', cloudError.message);
-        }
+        const media = await mediaStorage.usage();
 
-        res.json({ success: true, server, cloudinary: cloudinaryUsage });
+        res.json({ success: true, server, media });
     } catch (error) {
         console.error('Error in getSystemStats:', error);
         res.status(500).json({ success: false, message: 'Error fetching system stats.' });

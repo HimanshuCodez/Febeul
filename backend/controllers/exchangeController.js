@@ -1,4 +1,4 @@
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage, sendMediaError } from '../services/mediaStorage.js';
 import exchangeModel from '../models/exchangeModel.js';
 import orderModel from '../models/orderModel.js';
 import productModel from '../models/productModel.js';
@@ -83,8 +83,8 @@ const requestExchange = async (req, res) => {
 
         const imageUrls = [];
         for (const file of files) {
-            const result = await cloudinary.uploader.upload(file.path, { resource_type: 'image' });
-            imageUrls.push(result.secure_url);
+            const result = await mediaStorage.upload(file.path, { folder: 'returns' });
+            imageUrls.push(result.url);
         }
 
         const ticketId = await generateTicketId();
@@ -121,6 +121,7 @@ const requestExchange = async (req, res) => {
         await exchange.save();
         res.json({ success: true, message: 'Exchange request submitted.', ticketId: exchange.ticketId });
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Unable to complete request." });
     }
@@ -377,8 +378,8 @@ const submitQC = async (req, res) => {
 
         const photoUrls = [];
         for (const file of files) {
-            const uploaded = await cloudinary.uploader.upload(file.path, { resource_type: 'image' });
-            photoUrls.push(uploaded.secure_url);
+            const uploaded = await mediaStorage.upload(file.path, { folder: 'returns' });
+            photoUrls.push(uploaded.url);
         }
 
         exchange.qc = {
@@ -406,6 +407,7 @@ const submitQC = async (req, res) => {
 
         return respondWithExchange(res, exchange, `Quality check recorded as ${result}.`);
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.log(error);
         res.json({ success: false, message: "Unable to complete request." });
     }

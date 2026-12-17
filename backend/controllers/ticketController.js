@@ -1,7 +1,7 @@
 import { ticketModel } from '../models/ticketModel.js';
 import mongoose from 'mongoose';
 import userModel from '../models/userModel.js';
-import { v2 as cloudinary } from 'cloudinary'; // Import cloudinary
+import { mediaStorage, sendMediaError } from '../services/mediaStorage.js';
 import { sendTemplateEmail } from '../utils/sendTemplateEmail.js';
 
 const sendTicketReceipt = (user, ticket) => user.email && sendTemplateEmail('support-ticket-received', user.email, {
@@ -38,14 +38,10 @@ export const createTicket = async (req, res) => {
         const imageUrls = [];
         if (files && files.length > 0) {
             for (const file of files) {
-                try {
-                    const result = await cloudinary.uploader.upload(file.path, {
-                        folder: 'AdiLove_Tickets', // Specify your folder
-                    });
-                    imageUrls.push(result.secure_url);
-                } catch (uploadError) {
-                    console.error('Error uploading image to Cloudinary:', uploadError);
-                }
+                const result = await mediaStorage.upload(file.path, {
+                    folder: 'AdiLove_Tickets', // Specify your folder
+                });
+                imageUrls.push(result.url);
             }
         }
 
@@ -66,6 +62,7 @@ export const createTicket = async (req, res) => {
         res.json({ success: true, message: 'Ticket created successfully.', ticket: newTicket });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.error('Error creating ticket:', error);
         res.status(500).json({ success: false, message: 'Error creating ticket.' });
     }
@@ -116,14 +113,10 @@ export const createAppeal = async (req, res) => {
         const imageUrls = [];
         if (files && files.length > 0) {
             for (const file of files) {
-                try {
-                    const result = await cloudinary.uploader.upload(file.path, {
-                        folder: 'AdiLove_Tickets',
-                    });
-                    imageUrls.push(result.secure_url);
-                } catch (uploadError) {
-                    console.error('Error uploading image to Cloudinary:', uploadError);
-                }
+                const result = await mediaStorage.upload(file.path, {
+                    folder: 'AdiLove_Tickets',
+                });
+                imageUrls.push(result.url);
             }
         }
 
@@ -153,6 +146,7 @@ export const createAppeal = async (req, res) => {
         res.json({ success: true, message: 'Appeal submitted successfully.', ticket: newTicket });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.error('Error creating appeal:', error);
         res.status(500).json({ success: false, message: 'Error submitting appeal.' });
     }
@@ -202,14 +196,10 @@ export const adminCreateTicket = async (req, res) => {
         const imageUrls = [];
         if (files && files.length > 0) {
             for (const file of files) {
-                try {
-                    const result = await cloudinary.uploader.upload(file.path, {
-                        folder: 'AdiLove_Tickets',
-                    });
-                    imageUrls.push(result.secure_url);
-                } catch (uploadError) {
-                    console.error('Error uploading image to Cloudinary:', uploadError);
-                }
+                const result = await mediaStorage.upload(file.path, {
+                    folder: 'AdiLove_Tickets',
+                });
+                imageUrls.push(result.url);
             }
         }
 
@@ -230,6 +220,7 @@ export const adminCreateTicket = async (req, res) => {
         res.json({ success: true, message: 'Ticket created successfully.', ticket: newTicket });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.error('Error creating admin ticket:', error);
         res.status(500).json({ success: false, message: 'Error creating ticket.' });
     }
@@ -345,15 +336,10 @@ export const userReplyToTicket = async (req, res) => {
         const imageUrls = [];
         if (files && files.length > 0) {
             for (const file of files) {
-                try {
-                    const result = await cloudinary.uploader.upload(file.path, {
-                        folder: 'AdiLove_Ticket_Replies', // Specify a different folder for replies if needed
-                    });
-                    imageUrls.push(result.secure_url);
-                } catch (uploadError) {
-                    console.error('Error uploading image to Cloudinary:', uploadError);
-                    // Handle error, e.g., return res.status(500).json({ success: false, message: 'Failed to upload image.' });
-                }
+                const result = await mediaStorage.upload(file.path, {
+                    folder: 'AdiLove_Ticket_Replies', // Specify a different folder for replies if needed
+                });
+                imageUrls.push(result.url);
             }
         }
 
@@ -370,6 +356,7 @@ export const userReplyToTicket = async (req, res) => {
         res.json({ success: true, message: 'Reply sent.', newImages: imageUrls, newMessage });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.error('Error sending reply:', error);
         res.status(500).json({ success: false, message: 'Error sending reply.' });
     }
@@ -403,15 +390,10 @@ export const adminPanelReplyToTicket = async (req, res) => {
         const imageUrls = [];
         if (files && files.length > 0) {
             for (const file of files) {
-                try {
-                    const result = await cloudinary.uploader.upload(file.path, {
-                        folder: 'AdiLove_Ticket_Replies', // Specify a different folder for replies if needed
-                    });
-                    imageUrls.push(result.secure_url);
-                } catch (uploadError) {
-                    console.error('Error uploading image to Cloudinary:', uploadError);
-                    // Handle error, e.g., return res.status(500).json({ success: false, message: 'Failed to upload image.' });
-                }
+                const result = await mediaStorage.upload(file.path, {
+                    folder: 'AdiLove_Ticket_Replies', // Specify a different folder for replies if needed
+                });
+                imageUrls.push(result.url);
             }
         }
 
@@ -428,6 +410,7 @@ export const adminPanelReplyToTicket = async (req, res) => {
         res.json({ success: true, message: 'Reply sent.', newImages: imageUrls, newMessage });
 
     } catch (error) {
+        if (sendMediaError(res, error)) return;
         console.error('Error sending admin panel reply:', error);
         res.status(500).json({ success: false, message: 'Error sending admin panel reply.' });
     }

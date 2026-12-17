@@ -72,7 +72,7 @@ const Stats = ({ token }) => {
     }
 
     const server = data?.server;
-    const cloud = data?.cloudinary;
+    const cloud = data?.media;
 
     return (
         <div className="max-w-4xl mx-auto p-6">
@@ -133,19 +133,19 @@ const Stats = ({ token }) => {
                     </div>
                 </div>
 
-                {/* Cloudinary Storage */}
+                {/* ImageKit Storage */}
                 <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
                     <div className="p-6 border-b border-gray-50 bg-gray-50/50 flex items-center gap-3">
                         <div className="p-2.5 rounded-xl bg-black text-white">
                             <Cloud size={20} />
                         </div>
                         <div>
-                            <h3 className="font-bold text-gray-900">Cloudinary Storage</h3>
-                            <p className="text-xs text-gray-500">Media storage used on your Cloudinary plan</p>
+                            <h3 className="font-bold text-gray-900">ImageKit Storage</h3>
+                            <p className="text-xs text-gray-500">Media storage used on your ImageKit plan</p>
                         </div>
                     </div>
                     <div className="p-6">
-                        {cloud ? (
+                        {cloud && !cloud.usageUnavailable ? (
                             <>
                                 <div className="mb-1 flex items-center justify-between">
                                     <span className="text-sm text-gray-500">Storage used</span>
@@ -157,17 +157,12 @@ const Stats = ({ token }) => {
                                 <UsageBar used={cloud.storageBytes} limit={cloud.storageLimitBytes} />
 
                                 <div className="mt-4">
-                                    <StatRow label="Plan" value={cloud.plan || 'N/A'} />
                                     <StatRow label="Bandwidth used" value={formatBytes(cloud.bandwidthBytes)} />
-                                    <StatRow label="Resources (images/videos)" value={cloud.resourceCount ?? 'N/A'} />
-                                    <StatRow label="Derived resources" value={cloud.derivedResourceCount ?? 'N/A'} />
-                                    {cloud.credits !== null && cloud.credits !== undefined && (
-                                        <StatRow label="Credits used" value={`${cloud.credits}${cloud.creditsLimit ? ` / ${cloud.creditsLimit}` : ''}`} />
-                                    )}
+                                    <StatRow label="Video processing units" value={cloud.videoProcessingUnits ?? 'N/A'} />
                                 </div>
                             </>
                         ) : (
-                            <p className="text-sm text-gray-400">Cloudinary usage unavailable.</p>
+                            <p className="text-sm text-gray-400">{cloud?.configured === false ? 'Set up ImageKit on the backend to enable media uploads.' : 'Usage statistics are unavailable with this API key. View storage and bandwidth in the ImageKit dashboard.'}</p>
                         )}
                     </div>
                 </div>

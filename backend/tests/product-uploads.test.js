@@ -4,18 +4,21 @@ import { access, readFile } from 'node:fs/promises';
 import express from 'express';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage } from '../services/mediaStorage.js';
 import nock from 'nock';
 import productRouter from '../routes/productRoute.js';
+import giftWrapRouter from '../routes/giftWrapRoute.js';
 import upload from '../middleware/multer.js';
 import errorHandler from '../middleware/errorHandler.js';
 import productModel from '../models/productModel.js';
 import userModel from '../models/userModel.js';
+import giftWrapModel from '../models/giftWrapModel.js';
+import orderModel from '../models/orderModel.js';
 import { signToken, userToken } from '../utils/authTokens.js';
 import { PRODUCT_IMAGE_MAX_BYTES, PRODUCT_UPLOAD_MAX_FILES } from '../../shared/productUploads.js';
 import { productDetails } from './helpers/productFixture.js';
 
-// Real multipart parsing and MongoDB; no deployment keys or Cloudinary calls.
+// Real multipart parsing and MongoDB; no deployment keys or ImageKit calls.
 process.env.JWT_SECRET = 'product-upload-tests-only-32-characters';
 const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=', 'base64');
 const variationsFor = count => Array.from({ length: count }, (_, i) => ({ color: `Color ${i}`, sku: `SKU-${i}`, sizes: [{ size: 'M', price: 399, mrp: 499, stock: 10 }], images: [] }));
@@ -26,8 +29,8 @@ const bodyFor = (counts, { variations = variationsFor(counts.length), productId 
     return body;
 };
 let database, server, base, admin, customer, staff, calls = [], temporaryPaths = [], failCloud = false;
-const originalUpload = cloudinary.uploader.upload;
-const originalDestroy = cloudinary.uploader.destroy;
+const originalUpload = mediaStorage.upload;
+const originalDestroy = mediaStorage.remove;
 const adminToken = account => signToken({ id: String(account._id), version: 0 }, 'admin', '1h');
 async function send(path, body, token = adminToken(admin)) {
     const response = await fetch(base + path, { method: 'POST', headers: { token }, body });
@@ -38,16 +41,18 @@ before(async () => {
     nock.disableNetConnect(); nock.enableNetConnect(/127\.0\.0\.1/);
     database = await MongoMemoryServer.create(); await mongoose.connect(database.getUri());
     [admin, customer, staff] = await userModel.create([{ name: 'Editor', email: 'editor@uploads.test', role: 'admin' }, { email: 'customer@uploads.test' }, { email: 'staff@uploads.test', role: 'staff', permissions: ['/orders'] }]);
-    cloudinary.uploader.upload = async path => {
+    mediaStorage.upload = async path => {
         calls.push(path);
         if (failCloud) throw new Error('Simulated upload failure');
         const marker = (await readFile(path)).toString('utf8').split('marker:').at(-1);
-        return { secure_url: `https://res.cloudinary.com/local/image/upload/${marker}.png` };
+        return { url: `https://ik.imagekit.io/local/febeul/products/${marker}.png` };
     };
-    cloudinary.uploader.destroy = async () => { throw new Error('Existing gallery should not be removed in these tests'); };
+    mediaStorage.remove = async () => { throw new Error('Existing gallery should not be removed in these tests'); };
     const app = express();
+    app.use(express.json());
     app.use((req, res, next) => { res.on('finish', () => temporaryPaths.push(...(req.files || []).map(file => file.path).filter(Boolean))); next(); });
     app.use('/api/product', productRouter);
+    app.use('/api/giftwrap', giftWrapRouter);
     app.post('/default-upload', upload.any(), (_req, res) => res.json({ success: true }));
     app.use(errorHandler);
     server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
@@ -65,14 +70,14 @@ afterEach(async () => {
 });
 after(async () => {
     await new Promise(resolve => server.close(resolve)); await mongoose.disconnect(); await database.stop();
-    cloudinary.uploader.upload = originalUpload; cloudinary.uploader.destroy = originalDestroy; nock.enableNetConnect();
+    mediaStorage.upload = originalUpload; mediaStorage.remove = originalDestroy; nock.enableNetConnect();
 });
 
 for (const counts of [[5, 5, 5, 5], [6, 5, 5, 5, 5]]) test(`adds ${counts.length} variations with ${counts.reduce((sum, count) => sum + count, 0)} images and preserves each gallery`, async () => {
     const result = await send('/api/product/add', bodyFor(counts));
     assert.equal(result.status, 200); assert.equal(result.data.success, true);
     const saved = await productModel.findOne(); assert.equal(saved.variations.length, counts.length);
-    counts.forEach((count, v) => assert.deepEqual([...saved.variations[v].images], Array.from({ length: count }, (_, i) => `https://res.cloudinary.com/local/image/upload/${v}-${i}.png`)));
+    counts.forEach((count, v) => assert.deepEqual([...saved.variations[v].images], Array.from({ length: count }, (_, i) => `https://ik.imagekit.io/local/febeul/products/${v}-${i}.png`)));
     assert.equal(calls.length, counts.reduce((sum, count) => sum + count, 0));
     assert.equal(saved.creator.name, 'Editor');
 });
@@ -102,7 +107,7 @@ test('add accepts prices equal to or below MRP', async () => {
 
 test('add and update require every product detail and reject empty rich-text descriptions before cloud operations', async () => {
     const variations = variationsFor(1);
-    variations[0].images = ['https://res.cloudinary.com/local/image/upload/existing.png'];
+    variations[0].images = ['https://ik.imagekit.io/local/febeul/products/existing.png'];
     const product = await productModel.create({ ...productDetails, name: 'Existing', description: 'Existing', category: 'BABYDOLL', date: Date.now(), variations });
     const snapshot = await productModel.findById(product._id).lean();
     for (const mode of ['add', 'update']) {
@@ -124,7 +129,7 @@ test('add and update require every product detail and reject empty rich-text des
 });
 
 test('empty values, malformed variations and values incompatible with numeric storage are rejected before upload', async () => {
-    const original = variationsFor(1); original[0].images = ['https://res.cloudinary.com/local/image/upload/existing.png'];
+    const original = variationsFor(1); original[0].images = ['https://ik.imagekit.io/local/febeul/products/existing.png'];
     const product = await productModel.create({ ...productDetails, name: 'Existing', description: 'Existing', category: 'BABYDOLL', date: Date.now(), variations: original });
     const snapshot = await productModel.findById(product._id).lean();
     for (const mode of ['add', 'update']) {
@@ -170,7 +175,7 @@ test('add and update accept free-text details and filled numeric values without 
 });
 
 test('update accepts 26 new images while retaining existing variation images', async () => {
-    const variations = variationsFor(5); variations[0].images = ['https://res.cloudinary.com/local/image/upload/existing.png'];
+    const variations = variationsFor(5); variations[0].images = ['https://ik.imagekit.io/local/febeul/products/existing.png'];
     const product = await productModel.create({ name: 'Existing', description: 'Existing', category: 'BABYDOLL', date: Date.now(), variations });
     const result = await send('/api/product/update', bodyFor([6, 5, 5, 5, 5], { variations, productId: String(product._id) }));
     assert.equal(result.data.success, true);
@@ -180,17 +185,50 @@ test('update accepts 26 new images while retaining existing variation images', a
     assert.equal(calls.length, 26);
 });
 
+test('removing a gallery image preserves the original asset for order history', async () => {
+    const variations = variationsFor(1);
+    variations[0].images = ['https://ik.imagekit.io/local/febeul/products/ordered.png', 'https://ik.imagekit.io/local/febeul/products/retained.png'];
+    const product = await productModel.create({ name: 'Existing', description: 'Existing', category: 'BABYDOLL', date: Date.now(), variations });
+    const changed = [{ ...variations[0], images: [variations[0].images[1]] }];
+    // The provider delete mock fails if called, because past orders may still use ordered.png.
+    const result = await send('/api/product/update', bodyFor([0], { variations: changed, productId: String(product._id) }));
+    assert.equal(result.data.success, true);
+    assert.deepEqual([...(await productModel.findById(product._id)).variations[0].images], changed[0].images);
+});
+
+test('gift wrap deletion retains order-history images and removes only unused media', async () => {
+    const orderedImage = 'https://ik.imagekit.io/local/febeul/giftwraps/ordered.png';
+    const unusedImage = 'https://ik.imagekit.io/local/febeul/giftwraps/unused.png';
+    const wraps = await giftWrapModel.create([{ name: 'Ordered', price: 10, image: orderedImage }, { name: 'Unused', price: 10, image: unusedImage }]);
+    const order = await orderModel.collection.insertOne({ giftWrap: { image: orderedImage } });
+    const original = mediaStorage.remove; const removed = [];
+    mediaStorage.remove = async url => { removed.push(url); return { deleted: true }; };
+    try {
+        for (const wrap of wraps) {
+            const response = await fetch(base + '/api/giftwrap/remove', { method: 'POST', headers: { token: adminToken(admin), 'Content-Type': 'application/json' }, body: JSON.stringify({ id: String(wrap._id) }) });
+            assert.equal((await response.json()).success, true);
+            assert.equal(await giftWrapModel.findById(wrap._id), null);
+        }
+        assert.deepEqual(removed, [unusedImage]);
+        assert.equal((await orderModel.collection.findOne({ _id: order.insertedId })).giftWrap.image, orderedImage);
+    } finally {
+        mediaStorage.remove = original;
+        await giftWrapModel.deleteMany({ _id: { $in: wraps.map(wrap => wrap._id) } });
+        await orderModel.collection.deleteOne({ _id: order.insertedId });
+    }
+});
+
 test('update persists interleaved existing and new images, then supports reordering without uploading again', async () => {
     const variations = variationsFor(2);
-    const oldImages = [1, 2, 3, 4].map(index => `https://res.cloudinary.com/local/image/upload/existing-${index}.png`);
+    const oldImages = [1, 2, 3, 4].map(index => `https://ik.imagekit.io/local/febeul/products/existing-${index}.png`);
     variations[0].images = oldImages;
-    variations[1].images = ['https://res.cloudinary.com/local/image/upload/other.png'];
+    variations[1].images = ['https://ik.imagekit.io/local/febeul/products/other.png'];
     const product = await productModel.create({ name: 'Existing', description: 'Existing', category: 'BABYDOLL', date: Date.now(), variations });
     variations[0].images = [oldImages[2], oldImages[0], oldImages[1], oldImages[3]];
     variations[0].imageOrder = [4, 0, 1, 5, 2, 3];
     const result = await send('/api/product/update', bodyFor([2, 0], { variations, productId: String(product._id) }));
     assert.equal(result.data.success, true);
-    const expected = ['https://res.cloudinary.com/local/image/upload/0-0.png', oldImages[2], oldImages[0], 'https://res.cloudinary.com/local/image/upload/0-1.png', oldImages[1], oldImages[3]];
+    const expected = ['https://ik.imagekit.io/local/febeul/products/0-0.png', oldImages[2], oldImages[0], 'https://ik.imagekit.io/local/febeul/products/0-1.png', oldImages[1], oldImages[3]];
     let saved = await productModel.findById(product._id);
     assert.deepEqual([...saved.variations[0].images], expected);
     assert.deepEqual([...saved.variations[1].images], variations[1].images);
@@ -208,7 +246,7 @@ test('update persists interleaved existing and new images, then supports reorder
 
 test('invalid image orders never change the saved gallery or upload or delete images', async () => {
     const variations = variationsFor(1);
-    variations[0].images = ['https://res.cloudinary.com/local/image/upload/existing.png'];
+    variations[0].images = ['https://ik.imagekit.io/local/febeul/products/existing.png'];
     const product = await productModel.create({ name: 'Existing', description: 'Existing', category: 'BABYDOLL', date: Date.now(), variations });
     for (const imageOrder of [null, [], [0], [0, 0], [0, 2], [-1, 0], ['0', 1]]) {
         const result = await send('/api/product/update', bodyFor([1], { variations: [{ ...variations[0], imageOrder }], productId: String(product._id) }));
@@ -219,7 +257,7 @@ test('invalid image orders never change the saved gallery or upload or delete im
     assert.equal(calls.length, 0);
 });
 
-test('product uploads accept the 60-file boundary but reject 61 before contacting Cloudinary', async () => {
+test('product uploads accept the 60-file boundary but reject 61 before contacting ImageKit', async () => {
     assert.equal((await send('/api/product/add', bodyFor([PRODUCT_UPLOAD_MAX_FILES]))).data.success, true);
     calls = [];
     const result = await send('/api/product/add', bodyFor([PRODUCT_UPLOAD_MAX_FILES + 1]));

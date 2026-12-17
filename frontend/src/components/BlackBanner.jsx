@@ -4,6 +4,7 @@ import axios from "axios";
 import { toast } from "react-hot-toast";
 import { ChevronUp, ChevronDown, ShoppingBag } from "lucide-react";
 import useAuthStore from "../store/authStore";
+import ProductCouponBadges from './ProductCouponBadges';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -267,6 +268,7 @@ const BlackBanner = () => {
               <span className="text-[10px] text-gray-400 line-through">₹{size.mrp.toLocaleString("en-IN")}</span>
             )}
           </div>
+          <ProductCouponBadges sku={variation?.sku} compact />
           <button
             onClick={() => handleQuickAddToCart(product)}
             className="mt-1 w-full bg-yellow-400 hover:bg-yellow-500 transition-colors text-gray-900 text-[11px] font-bold py-1.5 rounded-full"
@@ -296,7 +298,13 @@ const BlackBanner = () => {
           )}
         </div>
         <p className="text-[10px] line-clamp-1 leading-tight w-full" style={{ color: productRailTextColor }}>{product.name}</p>
-        <span className="text-[10px] font-bold" style={{ color: productRailTextColor }}>₹{size?.price?.toLocaleString("en-IN") ?? "--"}</span>
+        <div className="flex w-full flex-col items-center gap-0.5 leading-tight">
+          <span className="text-[10px] font-bold whitespace-nowrap" style={{ color: productRailTextColor }}>₹{size?.price?.toLocaleString("en-IN") ?? "--"}</span>
+          {size?.mrp > size?.price && (
+            <span className="text-[9px] text-gray-400 line-through whitespace-nowrap" aria-label={`MRP ₹${size.mrp.toLocaleString("en-IN")}`}>₹{size.mrp.toLocaleString("en-IN")}</span>
+          )}
+        </div>
+        <ProductCouponBadges sku={variation?.sku} compact />
       </Link>
     );
   };

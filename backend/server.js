@@ -2,7 +2,6 @@ import express from 'express'
 import { installSecurity, rejectUnsafeInput } from './middleware/security.js'
 import 'dotenv/config'
 import connectDB from './config/mongodb.js'
-import connectCloudinary from './config/cloudinary.js'
 import userRouter from './routes/userRoute.js'
 import productRouter from './routes/productRoute.js'
 import cartRouter from './routes/cartRoute.js'
@@ -32,7 +31,6 @@ import { startNotificationWorker } from './notifications/worker.js';
 const app = express()
 const port = process.env.PORT || 4000
 connectDB().then(() => { startCancellationRefundWorker(); startNotificationWorker(); })
-connectCloudinary()
 
 // middlewares
 // Isolated parser keeps the analytics limit from changing existing API limits.

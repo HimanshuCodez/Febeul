@@ -1,6 +1,6 @@
 import cmsModel from '../models/cmsModel.js';
 import { isEmailTemplateCmsName } from '../utils/emailTemplates.js';
-import { v2 as cloudinary } from 'cloudinary';
+import { mediaStorage, mediaStorageError, sendMediaError } from '../services/mediaStorage.js';
 import { invalidateReturnSettingsCache } from '../utils/returnStatus.js';
 import { DEFAULT_SOCIAL_SETTINGS, validateSocialSettings } from '../utils/socialSettings.js';
 import { DEFAULT_LUXE_PAGE_CONTENT, validateLuxePageContent } from '../utils/luxePageContent.js';
@@ -105,20 +105,10 @@ const uploadCmsImage = async (req, res) => {
         }
 
         // Keep the original GIF and all frames; do not flatten it into a still image.
-        const result = await cloudinary.uploader.upload(req.file.path, { resource_type: 'auto', timeout: 120000 });
-        res.json({ success: true, imageUrl: result.secure_url });
+        const result = await mediaStorage.upload(req.file.path, { folder: 'cms', timeout: 120000 });
+        res.json({ success: true, imageUrl: result.url });
     } catch (error) {
-        const providerMessage = String(error?.message || error?.error?.message || '');
-        console.error('CMS media upload failed', { code: error?.http_code });
-        if ([401, 403].includes(error?.http_code) || /action is disabled|cloud_name.*disabled|account.*disabled|ACL deny/i.test(providerMessage)) {
-            // This is provider authorization, not an expired admin session.
-            return res.status(502).json({ success: false, code: 'MEDIA_PROVIDER_RESTRICTED', message: 'Cloudinary is refusing media uploads. Check the Cloudinary account status, server credentials and upload permissions.' });
-        }
-        if (error?.http_code === 413 || /file size too large|file too large|exceeds.*(?:size|limit)|maximum file size/i.test(providerMessage)) {
-            return res.status(413).json({ success: false, code: 'MEDIA_PROVIDER_SIZE_LIMIT', message: 'Cloudinary rejected this file because it exceeds your account’s upload limit. Reduce the file size or increase the upload limit in your Cloudinary account.' });
-        }
-        if (error?.http_code === 499 || error?.code === 'ETIMEDOUT') return res.status(504).json({ success: false, message: 'The media upload timed out. Please retry with a smaller file or a stable connection.' });
-        res.status(500).json({ success: false, message: 'Error uploading media. Please try again.' });
+        sendMediaError(res, mediaStorageError(error));
     }
 };
 
