@@ -1,5 +1,6 @@
 import { validateItems, couponDiscountFor, ownsOrder, stripePaymentMatches, razorpayPaymentMatches } from '../utils/checkoutSecurity.js';
 import { applyItemCoupons } from '../utils/itemCoupons.js';
+import { captureAffiliateAttribution, affiliateTrackingFor } from '../utils/affiliateTracking.js';
 import { cancelCustomerOrder as cancelOrder, cancelAdminOrder } from './cancellationController.js';
 import { safeEqual } from '../utils/authTokens.js';
 import { allowedOrigins } from '../middleware/security.js';
@@ -265,6 +266,7 @@ const placeOrder = async (req,res) => {
             orderItemId,
             userId,
             items: processedItems,
+            affiliateAttribution: captureAffiliateAttribution(req.body, processedItems),
             orderTotal: orderTotal, // Use backend calculated total
             productAmount,
             shippingCharge,
@@ -339,7 +341,7 @@ const placeOrder = async (req,res) => {
         }
         // If Shiprocket fails, the order is still placed, but not shipped yet.
 
-        res.json({success:true,message:"Order Placed", order: newOrder})
+        res.json({success:true,message:"Order Placed", order: newOrder, ...affiliateTrackingFor(newOrder)})
 
         // Send Order Confirmation Email
         try {
@@ -380,6 +382,7 @@ const placeOrderStripe = async (req,res) => {
             orderItemId,
             userId,
             items: processedItems,
+            affiliateAttribution: captureAffiliateAttribution(req.body, processedItems),
             orderTotal: orderTotal,
             productAmount,
             shippingCharge,
@@ -436,7 +439,7 @@ const verifyStripe = async (req,res) => {
         const order = await orderModel.findById(orderId).populate('userId');
         if (!ownsOrder(order, userId) || order.paymentMethod !== 'Stripe') return res.status(404).json({ success: false, message: 'Order not found.' });
         if (success === "true") {
-            if (order.payment) return res.json({ success: true, message: 'Payment already verified.' });
+            if (order.payment) return res.json({ success: true, message: 'Payment already verified.', ...affiliateTrackingFor(order) });
             if (order.orderStatus === 'Cancelled' || !order.paymentDetails?.stripeSessionId) return res.status(400).json({ success: false, message: 'Order cannot be confirmed.' });
             const checkoutSession = await stripe.checkout.sessions.retrieve(order.paymentDetails.stripeSessionId);
             if (!stripePaymentMatches(order, checkoutSession)) return res.status(400).json({ success: false, message: 'Payment has not been confirmed.' });
@@ -444,7 +447,7 @@ const verifyStripe = async (req,res) => {
             const claimed = await orderModel.findOneAndUpdate({ _id: orderId, userId, payment: false, isCancelled: { $ne: true }, orderStatus: { $ne: 'Cancelled' } }, {
                 $set: { payment: true, orderStatus: 'Confirmed', 'paymentDetails.stripePaymentIntentId': checkoutSession.payment_intent },
             });
-            if (!claimed) return res.json({ success: true, message: 'Payment already verified.' });
+            if (!claimed) return res.json({ success: true, message: 'Payment already verified.', ...affiliateTrackingFor(await orderModel.findById(orderId)) });
             // Re-fetch the updated order for further processing
             const updatedOrder = await orderModel.findById(orderId).populate('userId');
             afterPaymentResponse(req, res, updatedOrder, analyticsStripeProof, !order.payment);
@@ -521,7 +524,7 @@ const verifyStripe = async (req,res) => {
                 await updatedOrder.save();
             }
 
-            res.json({success: true});
+            res.json({success: true, ...affiliateTrackingFor(updatedOrder)});
 
             // Send Order Confirmation Email (only if NOT a membership order, as that has its own email)
             if (!isLuxeOrder) {
@@ -566,6 +569,7 @@ const placeOrderRazorpay = async (req,res) => {
             orderItemId,
             userId,
             items: processedItems,
+            affiliateAttribution: captureAffiliateAttribution(req.body, processedItems),
             orderTotal: orderTotal, // Use backend calculated amount
             productAmount,
             shippingCharge,
@@ -624,7 +628,7 @@ const verifyRazorpay = async (req,res) => {
             if (orderInfo.status === 'paid') {
                 const pendingOrder = await orderModel.findById(orderInfo.receipt);
                 if (!ownsOrder(pendingOrder, userId) || pendingOrder.paymentMethod !== 'Razorpay') return res.status(404).json({ success: false, message: 'Order not found.' });
-                if (pendingOrder.payment) return res.json({ success: true, message: 'Payment already verified.' });
+                if (pendingOrder.payment) return res.json({ success: true, message: 'Payment already verified.', ...affiliateTrackingFor(pendingOrder) });
                 if (pendingOrder.orderStatus === 'Cancelled') return res.status(400).json({ success: false, message: 'Order cannot be confirmed.' });
                 const paymentInfo = await razorpayInstance.payments.fetch(razorpay_payment_id);
                 if (!razorpayPaymentMatches(pendingOrder, orderInfo, paymentInfo)) return res.status(400).json({ success: false, message: 'Payment verification failed.' });
@@ -633,7 +637,7 @@ const verifyRazorpay = async (req,res) => {
                     payment: true, paymentDetails: { razorpay_order_id, razorpay_payment_id }, razorpayPaymentId: razorpay_payment_id,
                     ...(bankRRN ? { bankRRN } : {}), orderStatus: 'Confirmed',
                 } });
-                if (!analyticsPreviousOrder) return res.json({ success: true, message: 'Payment already verified.' });
+                if (!analyticsPreviousOrder) return res.json({ success: true, message: 'Payment already verified.', ...affiliateTrackingFor(await orderModel.findById(orderInfo.receipt)) });
 
                 const order = await orderModel.findById(orderInfo.receipt).populate('userId');
                 afterPaymentResponse(req, res, order, { gateway: 'razorpay', status: orderInfo.status, receipt: orderInfo.receipt, amount_paid: orderInfo.amount_paid, currency: orderInfo.currency }, !analyticsPreviousOrder?.payment);
@@ -722,7 +726,7 @@ const verifyRazorpay = async (req,res) => {
                     }
                 }
 
-                res.json({ success: true, message: "Payment Successful" });
+                res.json({ success: true, message: "Payment Successful", ...affiliateTrackingFor(order) });
             } else {
                 res.json({ success: false, message: 'Payment Not Completed on Razorpay' });
             }

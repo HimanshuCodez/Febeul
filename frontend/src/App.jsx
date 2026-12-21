@@ -50,6 +50,7 @@ import FebeulLoader from "./components/Loader";
 import ScrollToTop from "./components/ScrollToTop";
 import BackToTop from "./components/BackToTop";
 import AnalyticsConsent from "./analytics/AnalyticsConsent";
+import AffiliateTracking from './affiliate/AffiliateTracking';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 
 const AppContent = () => {
@@ -242,6 +243,7 @@ const AppContent = () => {
 const App = () => {
   return (
     <Router>
+      <AffiliateTracking />
       <AutomaticNotificationPermission />
       <AnalyticsConsent />
       <AppContent />

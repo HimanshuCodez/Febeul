@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Febeul tracking - test page</title>
+<style>
+  body{font:15px system-ui,sans-serif;max-width:640px;margin:20px auto;padding:0 14px;line-height:1.5}
+  button{padding:10px 14px;margin:4px 6px 4px 0;cursor:pointer}
+  input{padding:8px;width:100%;box-sizing:border-box;margin:4px 0}
+  pre{background:#f3f3f3;padding:10px;border-radius:8px;white-space:pre-wrap;min-height:60px}
+  code{background:#eee;padding:1px 5px;border-radius:4px}
+</style>
+<script src="febeul-tracking.js"></script>
+</head>
+<body>
+<h2>Febeul tracking - test page</h2>
+<p>Is page ko token ke saath kholo (owner se asli partner token lo):<br>
+<code>test.html?febeul_ref=ASLI_TOKEN</code></p>
+
+<button onclick="showToken()">1) Token dikhao</button>
+<label>Order number</label><input id="o" value="TEST-1001">
+<label>Amount (₹)</label><input id="a" type="number" value="500">
+<button onclick="sendOrder()">2) Test order bhejo</button>
+<button onclick="localStorage.removeItem('febeul_sent');log('Sent-list saaf ho gayi')">Sent-list saaf karo</button>
+<pre id="out">Yahan result dikhega...</pre>
+
+<script>
+  function log(t){ var p=document.getElementById('out'); p.textContent=t+'\n'+p.textContent; }
+  function showToken(){ log('Token: '+febeulToken()+'   (null = link se token nahi aaya)'); }
+  async function sendOrder(){
+    var ok=await febeulTrack(document.getElementById('o').value, document.getElementById('a').value);
+    log('febeulTrack -> '+ok+(ok?'   (app tak pahunch gaya)':'   (false = token nahi / galat / purana, ya amount galat)'));
+  }
+</script>
+</body>
+</html>

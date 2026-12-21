@@ -19,6 +19,10 @@ const orderSchema = new mongoose.Schema({
     }],
     orderTotal: { type: Number, required: true }, // Renamed from 'amount' for clarity
     productAmount: { type: Number, default: 0 }, // Sum of product prices only
+    affiliateAttribution: {
+        type: new mongoose.Schema({ token: String, productId: String, sku: String, color: String }, { _id: false }),
+        default: undefined,
+    },
     shippingCharge: { type: Number, default: 0 },
     codCharge: { type: Number, default: 0 },
     refundRequestAmount: { type: Number },
