@@ -182,7 +182,7 @@ const AppContent = () => {
     <div>
       <ScrollToTop />
       <Toaster />
-      <SwipingMessages className="mobile-only" showSocials={false}/>
+      <SwipingMessages className={location.pathname === '/' ? 'mobile-only christmas-mobile-message' : 'mobile-only'} showSocials={false}/>
       {showHeaderFooter && <Header />}
       <Routes>
         {/* Default route - Home */}

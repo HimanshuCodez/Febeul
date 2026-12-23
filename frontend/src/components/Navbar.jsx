@@ -21,6 +21,7 @@ import useAuthStore from "../store/authStore";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import NotificationCenter from './NotificationCenter';
+import { ChristmasHat, ChristmasLights } from './ChristmasDecor';
 
 // Fallback mirrors the historical hardcoded mega-menu exactly, so the nav
 // looks identical until an admin edits Settings > Product Taxonomy (same
@@ -121,6 +122,7 @@ export default function Header() {
 
   const navigate = useNavigate();
   const location = useLocation(); // Get location object
+  const isChristmasHome = location.pathname === '/';
 
   const isLuxeMember = user?.isLuxeMember;
 
@@ -233,9 +235,9 @@ export default function Header() {
     },
   ];
   return (
-    <header className="w-full  sticky top-0 z-40 border-t border-white bg-white shadow-md md:border-t-0">
+    <header className={`w-full sticky top-0 z-40 border-t border-white bg-white shadow-md md:border-t-0${isChristmasHome ? ' christmas-header' : ''}`}>
       {/* Top Banner */}
-      <div className="bg-black text-white">
+      <div className="christmas-topbar bg-black text-white">
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between text-sm">
           <div className="mr-3 min-w-0 flex-1"> {/* Social links + swiping messages */}
             <SwipingMessages className="!justify-start" messagesClassName="hidden md:block" />
@@ -264,28 +266,30 @@ export default function Header() {
       {/* Sticky Header Container */}
       <div className="sticky top-0 z-40 bg-white shadow-md">
               {/* Main Header */}
-              <div className="bg-[#f9aeaf] border-b">
-                <div className="max-w-7xl mx-auto px-4 py-2 flex items-center justify-between">
+              <div className="christmas-mainbar bg-[#f9aeaf] border-b">
+                {isChristmasHome && <ChristmasLights />}
+                <div className="christmas-main-row max-w-7xl mx-auto px-4 py-2 flex items-center justify-between">
                   {/* Mobile Menu Button & Search */}
-                  <div className="flex-1 flex justify-start items-center"> {/* Added items-center for alignment */}
-                    <button onClick={() => setIsMenuOpen(true)} className="md:hidden p-2 text-gray-700">
+                  <div className="christmas-mobile-actions flex-1 flex justify-start items-center"> {/* Added items-center for alignment */}
+                    <button aria-label="Open menu" onClick={() => setIsMenuOpen(true)} className="md:hidden p-2 text-gray-700">
                       <Menu className="h-6 w-6" />
                     </button>
                     <button type="button" aria-label="Open search" onClick={() => setIsSearchOpen(true)} className="md:hidden p-2 text-gray-700"> {/* Mobile search icon */}
                       <Search className="h-6 w-6" />
                     </button>
-                    <div className="hidden md:block w-full max-w-sm lg:max-w-lg ml-4"> {/* SearchBar desktop only */}
+                    <div className="christmas-desktop-search hidden md:block w-full max-w-sm lg:max-w-lg ml-4"> {/* SearchBar desktop only */}
                       <SearchBar />
                     </div>
                   </div>
                   
                   <div className="flex-shrink-0 flex-1 flex justify-center"> {/* Centered Logo */}
-                    <Link to="/">
+                    <Link to="/" className={isChristmasHome ? 'christmas-logo-link' : undefined}>
                       <img src="/removebgLogo.png" alt="Febeul" className="h-12 w-auto" />
+                      {isChristmasHome && <ChristmasHat />}
                     </Link>
                   </div>
                   
-                  <div className="flex-1 flex items-center justify-end gap-3 md:gap-5">
+                  <div className="christmas-tools flex-1 flex items-center justify-end gap-3 md:gap-5">
                               {isAuthenticated && (
                                 <Link to={"/wishlist"} className="relative">
                                   <Heart className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white" />
@@ -308,11 +312,11 @@ export default function Header() {
                             </div>        </div>
               </div>
               {/* Navigation */}
-              <nav className="bg-black border-b">
+              <nav className="christmas-navigation bg-black border-b">
                 {/* Desktop Menu */}
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
                   <div className="flex items-center justify-center md:justify-between h-14">
-                    <div className="pl-2 gap-10 flex items-center space-x-12">
+                    <div className="christmas-category-links pl-2 gap-10 flex items-center space-x-12">
                       {navigation.filter(item => item.title !== "BESTSELLERS").map((item, index) => (
                         <div key={index} className="relative group">
                           <Link

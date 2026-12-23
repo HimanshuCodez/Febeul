@@ -14,9 +14,10 @@ import AllProductsCarousel from '../components/Extras/AllProductsCarousel'
 import BestSellerCarousel from '../components/Extras/BestSellerCarousel'
 import FebeulMembership from '../components/Membership'
 import HomeGiftOffer from '../components/HomeGiftOffer'
+import { ChristmasAtmosphere } from '../components/ChristmasDecor'
 
 const SectionHeading = ({ title, subtitle, subtitleLink }) => (
-  <div className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+  <div className="home-collection-heading mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
     <div>
       <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.35em] text-pink-500">
         Collection
@@ -47,9 +48,10 @@ const Home = () => {
   const location = useLocation();
   const returningToGift = new URLSearchParams(location.search).get('gift') === '1';
   return (
-    <div>
+    <div className="christmas-home">
       <FebeulMembership autoOpenDelay={2000} autoOpenPaused={giftOpen || returningToGift} centered />
       <HomeGiftOffer open={giftOpen} onOpenChange={setGiftOpen} />
+      <ChristmasAtmosphere />
       <Hero />
       <OfferBar />
       <div className=''><Spotlight /></div>
