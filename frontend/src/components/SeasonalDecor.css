@@ -1,0 +1,45 @@
+.seasonal-garland { position: absolute; inset: -2px 0 auto; height: 47px; overflow: hidden; pointer-events: none; z-index: 1; }
+.seasonal-garland > svg { position: absolute; left: 50%; transform: translateX(-50%); width: 100%; min-width: 720px; height: 64px; }
+.seasonal-garland-mark { filter: drop-shadow(0 0 3px currentColor); }
+.seasonal-garland--holi { opacity: .7; }
+.seasonal-garland--halloween .seasonal-garland-mark { filter: none; }
+.seasonal-logo-mark { position: absolute; width: 32px; height: 32px; right: 3px; top: -15px; transform: rotate(12deg); pointer-events: none; filter: drop-shadow(0 1px 3px #150d2d55); }
+.seasonal-logo-mark--diwali { transform: rotate(-8deg); top: -20px; }
+.seasonal-logo-mark--holi { right: 0; top: -18px; color: #dc448c !important; filter: none; }
+.seasonal-atmosphere { position: fixed; inset: 0; overflow: hidden; z-index: 30; pointer-events: none; user-select: none; }
+.seasonal-particle { position: absolute; display: block; width: 9px; height: 15px; opacity: 0; animation: seasonal-fall 20s linear infinite; }
+.seasonal-particle > i { display: block; width: 100%; height: 100%; background: var(--particle-color); border-radius: 1px; box-shadow: 0 1px 2px #3c274826; }
+.seasonal-particle > svg { display: block; width: 100%; height: 100%; }
+.seasonal-atmosphere--new-year .seasonal-particle:nth-child(5n) { width: 15px; height: 15px; }
+.seasonal-atmosphere--halloween .seasonal-particle { width: 11px; height: 11px; animation-name: seasonal-float; }
+.seasonal-atmosphere--halloween .seasonal-particle:nth-child(3n+1) { width: 27px; height: 27px; color: #6e467d !important; }
+.seasonal-atmosphere--holi .seasonal-particle { width: 8px; height: 8px; }
+.seasonal-atmosphere--holi .seasonal-particle > i { border-radius: 50%; }
+.seasonal-atmosphere--holi .seasonal-particle:nth-child(3n) { width: 12px; height: 6px; }
+.seasonal-atmosphere--diwali .seasonal-particle { width: 8px; height: 8px; animation-name: seasonal-rise; filter: drop-shadow(0 0 3px #efb54c); }
+.seasonal-atmosphere--diwali .seasonal-particle:nth-child(5n) { width: 14px; height: 14px; }
+.seasonal-atmosphere[data-paused="true"] .seasonal-particle { animation-play-state: paused; }
+@keyframes seasonal-fall {
+  0% { opacity: 0; transform: translate3d(0,-100vh,0) rotate(0); }
+  15%, 80% { opacity: .65; }
+  100% { opacity: 0; transform: translate3d(var(--drift),100vh,0) rotate(var(--spin)); }
+}
+@keyframes seasonal-float {
+  0% { opacity: 0; transform: translate3d(-30px,40vh,0) rotate(-12deg); }
+  20%, 75% { opacity: .4; }
+  100% { opacity: 0; transform: translate3d(55px,-100vh,0) rotate(15deg); }
+}
+@keyframes seasonal-rise {
+  0% { opacity: 0; transform: translate3d(0,100vh,0) scale(.6); }
+  15%, 65% { opacity: .7; }
+  100% { opacity: 0; transform: translate3d(var(--drift),-100vh,0) scale(1); }
+}
+@media (max-width: 767px) {
+  .seasonal-logo-mark { width: 27px; height: 27px; right: -3px; top: -13px; }
+  .seasonal-garland { height: 42px; }
+  .seasonal-atmosphere .seasonal-particle:nth-child(2n) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .seasonal-atmosphere .seasonal-particle { animation: none; opacity: .35; transform: none; }
+  .seasonal-atmosphere .seasonal-particle:nth-child(n+13) { display: none; }
+}

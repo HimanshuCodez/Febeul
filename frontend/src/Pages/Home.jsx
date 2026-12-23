@@ -14,7 +14,7 @@ import AllProductsCarousel from '../components/Extras/AllProductsCarousel'
 import BestSellerCarousel from '../components/Extras/BestSellerCarousel'
 import FebeulMembership from '../components/Membership'
 import HomeGiftOffer from '../components/HomeGiftOffer'
-import { ChristmasAtmosphere } from '../components/ChristmasDecor'
+import { SeasonalAtmosphere } from '../components/SeasonalDecor'
 import useThemeStore from '../store/themeStore'
 
 const SectionHeading = ({ title, subtitle, subtitleLink }) => (
@@ -45,15 +45,15 @@ const SectionHeading = ({ title, subtitle, subtitleLink }) => (
 );
 
 const Home = () => {
-  const christmasEnabled = useThemeStore(state => state.christmasEnabled);
+  const activeTheme = useThemeStore(state => state.activeTheme);
   const [giftOpen, setGiftOpen] = useState(false);
   const location = useLocation();
   const returningToGift = new URLSearchParams(location.search).get('gift') === '1';
   return (
-    <div className={christmasEnabled ? 'christmas-home' : undefined}>
+    <div className={activeTheme !== 'none' ? `seasonal-home${activeTheme === 'christmas' ? ' christmas-home' : ''}` : undefined}>
       <FebeulMembership autoOpenDelay={2000} autoOpenPaused={giftOpen || returningToGift} centered />
       <HomeGiftOffer open={giftOpen} onOpenChange={setGiftOpen} />
-      {christmasEnabled && <ChristmasAtmosphere />}
+      {activeTheme !== 'none' && <SeasonalAtmosphere theme={activeTheme} />}
       <Hero />
       <OfferBar />
       <div className=''><Spotlight /></div>

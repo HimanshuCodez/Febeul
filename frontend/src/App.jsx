@@ -52,11 +52,12 @@ import BackToTop from "./components/BackToTop";
 import AnalyticsConsent from "./analytics/AnalyticsConsent";
 import AffiliateTracking from './affiliate/AffiliateTracking';
 import useThemeStore, { refreshStorefrontTheme, startStorefrontThemeSync } from './store/themeStore';
+import { storefrontThemeStyle } from '../../shared/storefrontTheme.js';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 
 const AppContent = () => {
   const location = useLocation();
-  const christmasEnabled = useThemeStore(state => state.christmasEnabled);
+  const activeTheme = useThemeStore(state => state.activeTheme);
   const { user, token } = useAuthStore();
   const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
   const [typographySettings, setTypographySettings] = useState(null);
@@ -184,10 +185,10 @@ const AppContent = () => {
   }
 
   return (
-    <div>
+    <div data-storefront-theme={activeTheme} style={storefrontThemeStyle(activeTheme)}>
       <ScrollToTop />
       <Toaster />
-      <SwipingMessages className={christmasEnabled ? 'mobile-only christmas-mobile-message' : 'mobile-only'} showSocials={false}/>
+      <SwipingMessages className={activeTheme !== 'none' ? 'mobile-only seasonal-mobile-message' : 'mobile-only'} showSocials={false}/>
       {showHeaderFooter && <Header />}
       <Routes>
         {/* Default route - Home */}
