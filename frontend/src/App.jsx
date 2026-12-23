@@ -51,10 +51,12 @@ import ScrollToTop from "./components/ScrollToTop";
 import BackToTop from "./components/BackToTop";
 import AnalyticsConsent from "./analytics/AnalyticsConsent";
 import AffiliateTracking from './affiliate/AffiliateTracking';
+import useThemeStore, { refreshStorefrontTheme, startStorefrontThemeSync } from './store/themeStore';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 
 const AppContent = () => {
   const location = useLocation();
+  const christmasEnabled = useThemeStore(state => state.christmasEnabled);
   const { user, token } = useAuthStore();
   const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
   const [typographySettings, setTypographySettings] = useState(null);
@@ -66,7 +68,8 @@ const AppContent = () => {
       try {
         const [settingsRes, typographyRes] = await Promise.all([
           axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/settings`),
-          axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/typographySettings`)
+          axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/typographySettings`),
+          refreshStorefrontTheme(),
         ]);
 
         if (settingsRes.data.success && settingsRes.data.content) {
@@ -97,6 +100,8 @@ const AppContent = () => {
       }
     };
   }, []);
+
+  useEffect(() => startStorefrontThemeSync(), []);
 
   const applyTypography = (settings) => {
     if (!settings) return;
@@ -182,7 +187,7 @@ const AppContent = () => {
     <div>
       <ScrollToTop />
       <Toaster />
-      <SwipingMessages className="mobile-only christmas-mobile-message" showSocials={false}/>
+      <SwipingMessages className={christmasEnabled ? 'mobile-only christmas-mobile-message' : 'mobile-only'} showSocials={false}/>
       {showHeaderFooter && <Header />}
       <Routes>
         {/* Default route - Home */}

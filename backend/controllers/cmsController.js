@@ -6,6 +6,7 @@ import { DEFAULT_SOCIAL_SETTINGS, validateSocialSettings } from '../utils/social
 import { DEFAULT_LUXE_PAGE_CONTENT, validateLuxePageContent } from '../utils/luxePageContent.js';
 import { getPublicGiftOffer, validateGiftOfferForSave } from '../utils/homeGiftOffer.js';
 import { DEFAULT_LUXE_POPUP, resolveLuxePopup, validateLuxePopup } from '../../shared/luxePopup.js';
+import { resolveStorefrontTheme, validateStorefrontTheme } from '../../shared/storefrontTheme.js';
 
 // @desc    Get CMS content by name
 // @route   GET /api/cms/:name
@@ -14,6 +15,10 @@ const getCmsContent = async (req, res) => {
     try {
         if (isEmailTemplateCmsName(req.params.name)) return res.status(404).json({ success: false, message: 'Content not found' });
         const content = await cmsModel.findOne({ name: req.params.name });
+        if (req.params.name === 'themeSettings') {
+            res.set('Cache-Control', 'no-store');
+            return res.json({ success: true, content: resolveStorefrontTheme(content?.content) });
+        }
         if (req.params.name === 'homeGiftOffer') {
             res.set('Cache-Control', 'no-store');
             return res.json({ success: true, content: await getPublicGiftOffer(content?.content) });
@@ -45,6 +50,10 @@ const updateCmsContent = async (req, res) => {
         if (typeof name !== 'string' || !/^[a-zA-Z][a-zA-Z0-9_]{0,79}$/.test(name)) return res.status(400).json({ success: false, message: 'Invalid content name.' });
         if (isEmailTemplateCmsName(name)) return res.status(403).json({ success: false, message: 'Use the email template endpoint.' });
         let savedContent = content;
+        if (name === 'themeSettings') {
+            try { savedContent = validateStorefrontTheme(content); }
+            catch (error) { return res.status(400).json({ success: false, message: error.message }); }
+        }
         if (name === 'luxePopup') {
             try { savedContent = validateLuxePopup(content); }
             catch (error) { return res.status(400).json({ success: false, message: error.message }); }

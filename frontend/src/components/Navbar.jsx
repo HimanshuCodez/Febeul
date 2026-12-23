@@ -22,6 +22,7 @@ import axios from "axios";
 import { toast } from "react-hot-toast";
 import NotificationCenter from './NotificationCenter';
 import { ChristmasHat, ChristmasLights } from './ChristmasDecor';
+import useThemeStore from '../store/themeStore';
 
 // Fallback mirrors the historical hardcoded mega-menu exactly, so the nav
 // looks identical until an admin edits Settings > Product Taxonomy (same
@@ -108,6 +109,7 @@ const UserMenu = ({ isAuthenticated }) => {
 
 
 export default function Header() {
+  const christmasEnabled = useThemeStore(state => state.christmasEnabled);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [openMegaMenus, setOpenMegaMenus] = useState({}); // New state for accordions
@@ -234,7 +236,7 @@ export default function Header() {
     },
   ];
   return (
-    <header className="christmas-header w-full sticky top-0 z-40 border-t border-white bg-white shadow-md md:border-t-0">
+    <header className={`w-full sticky top-0 z-40 border-t border-white bg-white shadow-md md:border-t-0${christmasEnabled ? ' christmas-header' : ''}`}>
       {/* Top Banner */}
       <div className="christmas-topbar bg-black text-white">
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between text-sm">
@@ -266,7 +268,7 @@ export default function Header() {
       <div className="sticky top-0 z-40 bg-white shadow-md">
               {/* Main Header */}
               <div className="christmas-mainbar bg-[#f9aeaf] border-b">
-                <ChristmasLights />
+                {christmasEnabled && <ChristmasLights />}
                 <div className="christmas-main-row max-w-7xl mx-auto px-4 py-2 flex items-center justify-between">
                   {/* Mobile Menu Button & Search */}
                   <div className="christmas-mobile-actions flex-1 flex justify-start items-center"> {/* Added items-center for alignment */}
@@ -282,9 +284,9 @@ export default function Header() {
                   </div>
                   
                   <div className="flex-shrink-0 flex-1 flex justify-center"> {/* Centered Logo */}
-                    <Link to="/" className="christmas-logo-link">
+                    <Link to="/" className={christmasEnabled ? 'christmas-logo-link' : undefined}>
                       <img src="/removebgLogo.png" alt="Febeul" className="h-12 w-auto" />
-                      <ChristmasHat />
+                      {christmasEnabled && <ChristmasHat />}
                     </Link>
                   </div>
                   

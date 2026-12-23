@@ -8,7 +8,7 @@ import {
   Wrench, Sliders, Zap, Type, ChevronDown, ChevronRight,
   Menu, X, Truck, Undo2, Tags, Trash2, Search,
   ChevronsLeft, ChevronsRight, SearchX, Repeat,
-  UserCog, Activity, MailCheck, Share2, Crown, Bell
+  UserCog, Activity, MailCheck, Share2, Crown, Bell, Palette
 } from 'lucide-react'
 import './Sidebar.css'
 import UnreadCountBadge from './UnreadCountBadge';
@@ -56,6 +56,7 @@ const NAV_SECTIONS = [
       { to: '/luxe-page', icon: Crown, label: 'Luxe Page', permission: '/cms' },
       { to: '/luxe-popup', icon: Crown, label: 'Luxe Popup', permission: '/cms' },
       { to: '/home-gift-offer', icon: Gift, label: 'Home Gift Offer', permission: '/cms' },
+      { to: '/themes', icon: Palette, label: 'Themes', permission: '/cms' },
       { to: '/images', icon: Image, label: 'Hero Images', permission: '/images' },
       { to: '/policy-update', icon: ShieldCheck, label: 'Policies', permission: '/policy-update' },
     ],
