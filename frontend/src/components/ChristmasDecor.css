@@ -56,21 +56,6 @@
 .christmas-light-glass { filter: drop-shadow(0 0 4px var(--light-color)); }
 @keyframes christmas-light-breathe { 0%, 15% { opacity: 0.56; } 65%, 100% { opacity: 1; } }
 .christmas-home { background: linear-gradient(180deg, #fcf9f1, #fffaf6 75%, #fcf8f0); }
-.christmas-welcome { position: relative; overflow: hidden; background: #f8f1e3; border-bottom: 1px solid #d8c9aa73; }
-.christmas-welcome::before,
-.christmas-welcome::after { content: ''; position: absolute; width: 180px; height: 180px; border: 1px solid #b6985c24; border-radius: 50%; pointer-events: none; }
-.christmas-welcome::before { left: -100px; top: -70px; box-shadow: 0 0 0 16px #c3aa7510, 0 0 0 32px #c3aa750a; }
-.christmas-welcome::after { right: -105px; top: 8px; box-shadow: 0 0 0 18px #c3aa7510, 0 0 0 36px #c3aa750a; }
-.christmas-welcome-inner { display: flex; align-items: center; gap: 20px; max-width: 1280px; margin: auto; padding: 17px 30px; position: relative; z-index: 1; }
-.christmas-welcome-mark { display: grid; place-items: center; flex-shrink: 0; width: 45px; height: 45px; border-radius: 50%; border: 1px solid #b395576b; color: #a27e38; background: #fffcf24d; box-shadow: 0 0 0 5px #dfd0ae1c; }
-.christmas-welcome-copy { flex: 1; }
-.christmas-eyebrow { margin-bottom: 3px; color: #846b41; font-size: 9px; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; }
-.christmas-welcome h2 { color: #244537; font-family: var(--accent-font, Georgia, serif); font-size: 25px; font-weight: 400; line-height: 1.25; letter-spacing: -0.02em; text-transform: none; }
-.christmas-welcome h2 > span { color: #ae4053; }
-.christmas-welcome-actions { display: flex; align-items: center; gap: 24px; }
-.christmas-collection-link { display: inline-flex; align-items: center; gap: 6px; color: #674c29; font-size: 11px; font-weight: 600; padding: 9px 0; border-bottom: 1px solid #b89762; }
-.christmas-collection-link:hover { color: #a22f44; border-bottom-color: #a22f44; }
-.christmas-collection-link:focus-visible { outline: 2px solid #a43b4d; outline-offset: 4px; }
 .christmas-snowfall { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 30; pointer-events: none; user-select: none; }
 .christmas-home .home-collection-heading > div > p { color: #8e7144; }
 .christmas-home .home-collection-heading h2 { color: #214a3b; }
@@ -83,12 +68,6 @@
   .christmas-header .christmas-logo-link > img { max-width: 110px; height: auto; max-height: 44px; }
   .christmas-hat { width: 33px; height: 29px; right: -1px; top: -14px; }
   .christmas-lights { height: 43px; }
-  .christmas-welcome-inner { padding: 16px 18px 15px; gap: 12px; flex-wrap: wrap; }
-  .christmas-welcome-mark { width: 36px; height: 36px; }
-  .christmas-eyebrow { font-size: 8px; letter-spacing: 0.15em; }
-  .christmas-welcome h2 { font-size: clamp(18px, 5vw, 23px); }
-  .christmas-welcome-actions { width: 100%; padding-left: 48px; gap: 14px; justify-content: space-between; }
-  .christmas-collection-link { font-size: 10px; padding: 4px 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .christmas-light { animation: none; opacity: 0.9; }

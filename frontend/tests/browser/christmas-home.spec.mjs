@@ -35,7 +35,7 @@ for (const width of [320, 390, 1440]) {
     const errors = await fixture(page, 'no-preference', width === 320);
     await page.setViewportSize({ width, height: 1000 }); await page.goto(shop);
     await expect(page.locator('header.christmas-header')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Wrapped in holiday magic', exact: true })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Christmas at Febeul' })).toHaveCount(0);
     await expect(page.locator('.christmas-snowfall')).toHaveAttribute('data-motion', 'falling');
     expect(await page.locator('.christmas-snowfall').evaluate(element => getComputedStyle(element).pointerEvents)).toBe('none');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
@@ -60,9 +60,12 @@ test('snow stays enabled without a button or old saved preference and is removed
   await page.goto(shop);
   await expect(page.locator('.christmas-snowfall')).toHaveAttribute('data-motion', 'falling');
   await expect(page.getByRole('button', { name: /Turn (on|off) snowfall/ })).toHaveCount(0);
+  await expect(page.getByText('A little festive. A little Febeul.', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: 'Wrapped in holiday magic' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Unwrap your favourites' })).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.christmas-snowfall')).toHaveCount(1);
-  await page.getByRole('link', { name: 'Unwrap your favourites' }).click();
+  await page.getByRole('region', { name: 'Featured collections' }).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/products$/);
   await expect(page.locator('.christmas-snowfall, .christmas-lights, .christmas-hat')).toHaveCount(0);
   expect(await page.locator('header .christmas-mainbar').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(249, 174, 175)');

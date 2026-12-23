@@ -1,6 +1,4 @@
 import { useEffect, useId, useRef } from 'react';
-import { ArrowUpRight, Sparkles } from 'lucide-react';
-import { Link } from 'react-router-dom';
 import './ChristmasDecor.css';
 
 const lightColors = [
@@ -129,19 +127,5 @@ function Snowfall() {
 }
 
 export function ChristmasAtmosphere() {
-  return <>
-    <Snowfall />
-    <section className="christmas-welcome" aria-label="Christmas at Febeul">
-      <div className="christmas-welcome-inner">
-        <div className="christmas-welcome-mark" aria-hidden="true"><Sparkles size={24} strokeWidth={1.1} /></div>
-        <div className="christmas-welcome-copy">
-          <p className="christmas-eyebrow">A little festive. A little Febeul.</p>
-          <h2>Wrapped in holiday magic<span aria-hidden="true">.</span></h2>
-        </div>
-        <div className="christmas-welcome-actions">
-          <Link to="/products" className="christmas-collection-link">Unwrap your favourites <ArrowUpRight size={15} /></Link>
-        </div>
-      </div>
-    </section>
-  </>;
+  return <Snowfall />;
 }
