@@ -54,7 +54,7 @@ for (const width of [320, 390, 1440]) {
   });
 }
 
-test('snow stays enabled without a button or old saved preference and is removed away from home', async ({ page }) => {
+test('snow stays enabled only on home while the same Christmas navbar remains across pages', async ({ page }) => {
   const errors = await fixture(page);
   await page.addInitScript(() => sessionStorage.setItem('febeul.christmas.snow', 'off'));
   await page.goto(shop);
@@ -65,10 +65,16 @@ test('snow stays enabled without a button or old saved preference and is removed
   await expect(page.getByRole('link', { name: 'Unwrap your favourites' })).toHaveCount(0);
   await page.reload();
   await expect(page.locator('.christmas-snowfall')).toHaveCount(1);
+  const homeBackground = await page.locator('header .christmas-mainbar').evaluate(element => getComputedStyle(element).backgroundImage);
   await page.getByRole('region', { name: 'Featured collections' }).getByRole('link').first().click();
   await expect(page).toHaveURL(/\/products$/);
-  await expect(page.locator('.christmas-snowfall, .christmas-lights, .christmas-hat')).toHaveCount(0);
-  expect(await page.locator('header .christmas-mainbar').evaluate(element => getComputedStyle(element).backgroundColor)).toBe('rgb(249, 174, 175)');
+  await expect(page.locator('.christmas-snowfall')).toHaveCount(0);
+  await expect(page.locator('header.christmas-header')).toBeVisible();
+  await expect(page.locator('.christmas-lights')).toHaveCount(1);
+  await expect(page.locator('.christmas-hat')).toHaveCount(1);
+  expect(await page.locator('header .christmas-mainbar').evaluate(element => getComputedStyle(element).backgroundImage)).toBe(homeBackground);
+  await page.locator('header a[href="/"]').first().click();
+  await expect(page.locator('.christmas-snowfall')).toHaveAttribute('data-motion', 'falling');
   expect(errors).toEqual([]);
 });
 
