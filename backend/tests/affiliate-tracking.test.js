@@ -14,34 +14,54 @@ import orderModel from '../models/orderModel.js';
 import { buildShiprocketOrderPayload } from '../utils/shiprocket.js';
 
 const product = '507f1f77bcf86cd799439011', other = '507f1f77bcf86cd799439012', orderId = '507f1f77bcf86cd799439033';
-const items = [{ productId: product, sku: 'ROSE', color: 'Rose', price: 250, quantity: 2 }, { productId: other, sku: 'OTHER', price: 999, quantity: 1 }, { productId: product, sku: 'BLACK', color: 'Black', price: 400, quantity: 1 }];
+const items = [{ productId: product, name: 'Purchased rose product', sku: 'ROSE', color: 'Rose', price: 250, quantity: 2 }, { productId: other, name: 'Purchased other product', sku: 'OTHER', price: 999, quantity: 1 }, { productId: product, name: 'Purchased black product', sku: 'BLACK', color: 'Black', price: 400, quantity: 1 }];
 const attribution = { token: 'partner-a', productId: product, sku: 'ROSE' };
 const order = (extra = {}) => ({ _id: orderId, items, affiliateAttribution: attribution, paymentMethod: 'COD', payment: false, orderStatus: 'Order Placed', productAmount: 1899, shippingCharge: 50, codCharge: 50, orderTotal: 1999, ...extra });
 
-test('captures only valid matching product/variant attribution without trusting a client amount', () => {
+test('captures valid referral tokens from any landing page without requiring a matching product or variant', () => {
   const body = { febeul_ref: 'partner-a', febeul_product_id: product, febeul_sku: 'ROSE', amount: 1, affiliateTracking: { amount: 999999 } };
-  assert.deepEqual(captureAffiliateAttribution(body, items), attribution);
-  assert.equal(captureAffiliateAttribution({ ...body, febeul_product_id: '507f1f77bcf86cd799439099' }, items), undefined);
-  for (const bad of [{ febeul_ref: { $ne: null } }, { febeul_product_id: 'bad' }, { febeul_sku: [] }, { febeul_color: {} }, { febeul_ref: 'invalid token' }, { febeul_ref: 'a'.repeat(513) }]) assert.equal(captureAffiliateAttribution({ ...body, ...bad }, items), undefined);
+  assert.deepEqual(captureAffiliateAttribution(body), { token: 'partner-a' });
+  assert.deepEqual(captureAffiliateAttribution({ ...body, febeul_product_id: '507f1f77bcf86cd799439099', febeul_sku: 'DIFFERENT' }), { token: 'partner-a' });
+  for (const bad of [{ febeul_ref: { $ne: null } }, { febeul_ref: [] }, { febeul_ref: 'invalid token' }, { febeul_ref: '' }, { febeul_ref: 'a'.repeat(513) }]) assert.equal(captureAffiliateAttribution({ ...body, ...bad }), undefined);
   assert.equal(captureAffiliateAttribution({}, items), undefined);
-  assert.equal(captureAffiliateAttribution({ febeul_ref: 'partner-a' }, items), undefined);
+  assert.deepEqual(captureAffiliateAttribution({ febeul_ref: 'partner-a' }), { token: 'partner-a' });
 });
 
-test('tracks only the referred product/variant subtotal and uses the same ID as Shiprocket', () => {
+test('reports the entire purchased products subtotal and actual main product using the same ID as Shiprocket', () => {
   const saved = order();
-  assert.deepEqual(affiliateTrackingFor(saved), { affiliateTracking: { token: 'partner-a', orderId, amount: 500 } });
+  assert.deepEqual(affiliateTrackingFor(saved), { affiliateTracking: { token: 'partner-a', orderId, amount: 1899, item: { name: items[0].name, url: `https://shop.local.test/product/${product}` } } });
   const shipment = buildShiprocketOrderPayload({ ...saved, userId: { email: 'customer@test.example' }, address: { name: 'Test', street: 'Road', city: 'Delhi', state: 'Delhi', zipcode: '110001', phone: '9999999999' }, date: Date.now() }, 'COD');
   assert.equal(affiliateTrackingFor(saved).affiliateTracking.orderId, String(shipment._id));
-  assert.equal(affiliateTrackingFor(order({ affiliateAttribution: { token: 'partner-a', productId: product } })).affiliateTracking.amount, 900);
-  assert.equal(affiliateTrackingFor(order({ affiliateAttribution: { token: 'partner-a', productId: product, color: 'Black' } })).affiliateTracking.amount, 400);
+  for (const savedAttribution of [{ token: 'partner-a' }, { token: 'partner-a', productId: other, color: 'Not purchased' }]) {
+    assert.equal(affiliateTrackingFor(order({ affiliateAttribution: savedAttribution })).affiliateTracking.amount, 1899);
+  }
+  const anotherPurchase = affiliateTrackingFor(order({ items: [items[1]], productAmount: 999999, couponDiscount: 100, giftWrap: { price: 100, message: 'Private gift note' } })).affiliateTracking;
+  assert.equal(anotherPurchase.amount, 999);
+  assert.deepEqual(anotherPurchase.item, { name: items[1].name, url: `https://shop.local.test/product/${other}` });
 });
 
-test('unpaid, failed, cancelled, ordinary and mismatched orders expose no conversion', () => {
+test('unpaid, failed, cancelled and ordinary orders expose no conversion', () => {
   for (const method of ['Razorpay', 'Stripe']) {
     assert.deepEqual(affiliateTrackingFor(order({ paymentMethod: method })), {});
-    assert.equal(affiliateTrackingFor(order({ paymentMethod: method, payment: true })).affiliateTracking.amount, 500);
+    assert.equal(affiliateTrackingFor(order({ paymentMethod: method, payment: true })).affiliateTracking.amount, 1899);
   }
   for (const extra of [{ affiliateAttribution: undefined }, { orderStatus: 'Cancelled' }, { orderStatus: 'Failed' }, { orderStatus: 'Returned' }, { orderStatus: 'Refunded' }, { isCancelled: true }, { items: [] }, { items: [{ ...items[0], price: NaN }] }]) assert.deepEqual(affiliateTrackingFor(order(extra)), {});
+});
+
+test('purchased product metadata uses public storefront URLs, including Luxe, without leaking configured URL parameters', () => {
+  const previous = process.env.STOREFRONT_URL;
+  try {
+    process.env.STOREFRONT_URL = 'https://shop.local.test/internal?token=not-for-partners';
+    const populated = order({ items: [{ ...items[1], productId: { _id: other } }] });
+    assert.deepEqual(affiliateTrackingFor(populated).affiliateTracking.item, { name: items[1].name, url: `https://shop.local.test/product/${other}` });
+    const membership = order({ items: [{ ...items[0], name: 'Febeul Luxe Membership', sku: 'LUXE-MEMBERSHIP' }] });
+    assert.deepEqual(affiliateTrackingFor(membership).affiliateTracking.item, { name: 'Febeul Luxe Membership', url: 'https://shop.local.test/luxe' });
+    process.env.STOREFRONT_URL = 'invalid-url';
+    assert.equal(affiliateTrackingFor(populated).affiliateTracking.item.url, `https://www.febeul.com/product/${other}`);
+  } finally {
+    if (previous === undefined) delete process.env.STOREFRONT_URL;
+    else process.env.STOREFRONT_URL = previous;
+  }
 });
 
 test('order schema preserves an optional referral snapshot without changing existing orders', async () => {
@@ -49,6 +69,7 @@ test('order schema preserves an optional referral snapshot without changing exis
   const saved = new orderModel(base); await saved.validate();
   assert.equal(saved.affiliateAttribution.token, 'partner-a');
   assert.equal(affiliateTrackingFor(saved).affiliateTracking.amount, 500);
+  assert.deepEqual(affiliateTrackingFor(saved).affiliateTracking.item, { name: 'Local product', url: `https://shop.local.test/product/${product}` });
   const existing = new orderModel({ ...base, affiliateAttribution: undefined });
   assert.equal(existing.toObject().affiliateAttribution, undefined);
   assert.deepEqual(affiliateTrackingFor(existing), {});
@@ -89,17 +110,28 @@ test('COD succeeds with authoritative referral data while pricing, stock, cart a
   const result = await request('place', payload());
   assert.equal(result.success, true);
   const saved = await orderModel.findOne();
-  assert.equal(result.affiliateTracking.orderId, String(saved._id)); assert.equal(result.affiliateTracking.amount, 500);
+  assert.equal(result.affiliateTracking.orderId, String(saved._id)); assert.equal(result.affiliateTracking.amount, 1400);
+  assert.deepEqual(result.affiliateTracking.item, { name: 'Local product', url: `https://shop.local.test/product/${catalog._id}` });
   assert.equal(saved.productAmount, 1400); assert.equal(saved.orderTotal, 1450); assert.equal(saved.codCharge, 50);
   assert.equal(saved.affiliateAttribution.token, 'partner-a'); assert.equal(saved.shiprocket.srOrderId, '123');
   assert.equal((await productModel.findById(catalog._id)).variations[0].sizes[0].stock, 18);
   assert.deepEqual((await userModel.findById(user._id)).cartData, []);
 });
 
-test('ordinary orders and invalid metadata keep their existing success response and pricing', async () => {
-  for (const extra of [{ febeul_ref: undefined, febeul_product_id: undefined }, { febeul_ref: {} }, { febeul_sku: 'NOT-IN-CART' }]) {
+test('ordinary orders and invalid referral tokens keep their existing success response and pricing', async () => {
+  for (const extra of [{ febeul_ref: undefined, febeul_product_id: undefined }, { febeul_ref: {} }, { febeul_ref: 'invalid token' }]) {
     const result = await request('place', { ...payload(), ...extra });
     assert.equal(result.success, true); assert.equal(result.affiliateTracking, undefined); assert.equal(result.order.orderTotal, 1450);
+  }
+});
+
+test('generic referral links and links to products not in the order report the full purchased subtotal', async () => {
+  for (const extra of [{ febeul_product_id: undefined, febeul_sku: undefined }, { febeul_product_id: other, febeul_sku: 'NOT-IN-CART' }]) {
+    const result = await request('place', { ...payload(), ...extra, productName: 'Untrusted product name', productUrl: 'https://untrusted.example' });
+    assert.equal(result.success, true);
+    assert.deepEqual(result.affiliateTracking, { token: 'partner-a', orderId: result.order._id, amount: 1400, item: { name: 'Local product', url: `https://shop.local.test/product/${catalog._id}` } });
+    const saved = await orderModel.findById(result.order._id);
+    assert.deepEqual(saved.affiliateAttribution.toObject(), { token: 'partner-a' });
   }
 });
 
@@ -113,7 +145,7 @@ test('Razorpay reports only after verified payment and uses the referral saved a
   const failed = await request('verifyRazorpay', verification); assert.equal(failed.success, false); assert.equal(failed.affiliateTracking, undefined);
   paid = true;
   const success = await request('verifyRazorpay', verification); assert.equal(success.success, true);
-  assert.deepEqual(success.affiliateTracking, { token: 'partner-a', orderId: String(saved._id), amount: 500 });
+  assert.deepEqual(success.affiliateTracking, { token: 'partner-a', orderId: String(saved._id), amount: 1400, item: { name: 'Local product', url: `https://shop.local.test/product/${catalog._id}` } });
   assert.deepEqual((await request('verifyRazorpay', verification)).affiliateTracking, success.affiliateTracking);
 });
 
@@ -126,6 +158,6 @@ test('Stripe creation and failed verification never report; paid and repeated ve
   const failed = await request('verifyStripe', verification); assert.equal(failed.success, false); assert.equal(failed.affiliateTracking, undefined);
   paid = true;
   const success = await request('verifyStripe', verification); assert.equal(success.success, true);
-  assert.deepEqual(success.affiliateTracking, { token: 'partner-a', orderId: String(saved._id), amount: 500 });
+  assert.deepEqual(success.affiliateTracking, { token: 'partner-a', orderId: String(saved._id), amount: 1400, item: { name: 'Local product', url: `https://shop.local.test/product/${catalog._id}` } });
   assert.deepEqual((await request('verifyStripe', verification)).affiliateTracking, success.affiliateTracking);
 });

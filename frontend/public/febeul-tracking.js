@@ -1,7 +1,7 @@
 /*!
  * Febeul partner tracking, adapted from the supplied JavaScript package.
- * API compatibility: febeulToken() and febeulTrack(orderId, productAmount).
- * The shop also captures the landing product and uses confirmed order metadata.
+ * API compatibility: febeulToken() and febeulTrack(orderId, productAmount, { name, url }).
+ * Any referred purchase is reported using confirmed, server-priced order metadata.
  */
 (function (w, d) {
   'use strict';
@@ -62,8 +62,8 @@
   w.febeulToken = function () { var record = read(); return record ? record.t : null; };
   w.febeulAttribution = function () {
     var record = read();
-    if (!record || !record.productId) return null;
-    return { token: record.t, productId: record.productId, ...(record.sku ? { sku: record.sku } : {}), ...(record.color ? { color: record.color } : {}) };
+    if (!record) return null;
+    return { token: record.t, ...(record.productId ? { productId: record.productId } : {}), ...(record.sku ? { sku: record.sku } : {}), ...(record.color ? { color: record.color } : {}) };
   };
   w.febeulTrack = function (orderId, amount, confirmed) {
     orderId = String(orderId == null ? '' : orderId).trim();
@@ -80,7 +80,9 @@
     var task = Promise.resolve().then(function () {
       return w.fetch(API, {
         method: 'POST', headers: { 'Content-Type': 'application/json', apikey: KEY },
-        body: JSON.stringify({ p_tok: token, p_oref: orderId, p_amt: amount }),
+        body: JSON.stringify({ p_tok: token, p_oref: orderId, p_amt: amount,
+          p_pname: confirmed && typeof confirmed.name === 'string' ? confirmed.name.trim().slice(0, 200) || null : null,
+          p_purl: confirmed && typeof confirmed.url === 'string' ? confirmed.url.trim().slice(0, 500) || null : null }),
         keepalive: true, credentials: 'omit', referrerPolicy: 'no-referrer',
         ...(controller ? { signal: controller.signal } : {})
       });

@@ -266,7 +266,7 @@ const placeOrder = async (req,res) => {
             orderItemId,
             userId,
             items: processedItems,
-            affiliateAttribution: captureAffiliateAttribution(req.body, processedItems),
+            affiliateAttribution: captureAffiliateAttribution(req.body),
             orderTotal: orderTotal, // Use backend calculated total
             productAmount,
             shippingCharge,
@@ -382,7 +382,7 @@ const placeOrderStripe = async (req,res) => {
             orderItemId,
             userId,
             items: processedItems,
-            affiliateAttribution: captureAffiliateAttribution(req.body, processedItems),
+            affiliateAttribution: captureAffiliateAttribution(req.body),
             orderTotal: orderTotal,
             productAmount,
             shippingCharge,
@@ -569,7 +569,7 @@ const placeOrderRazorpay = async (req,res) => {
             orderItemId,
             userId,
             items: processedItems,
-            affiliateAttribution: captureAffiliateAttribution(req.body, processedItems),
+            affiliateAttribution: captureAffiliateAttribution(req.body),
             orderTotal: orderTotal, // Use backend calculated amount
             productAmount,
             shippingCharge,

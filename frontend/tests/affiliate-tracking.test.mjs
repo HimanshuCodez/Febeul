@@ -47,13 +47,14 @@ test('captures a product referral for 60 days and never changes it during ordina
   assert.equal(page.window.febeulAttribution(), null);
 });
 
-test('new referral links replace the target; a generic link cannot guess a product from a mixed cart', () => {
+test('new referral links replace the token, including homepage and category links', () => {
   const page = browser();
   page.window.febeulCapture(`https://shop.example/product/${other}?febeul_ref=partner-b&color=Black`);
   assert.equal(page.window.febeulToken(), 'partner-b'); assert.equal(page.window.febeulAttribution().productId, other);
   assert.equal(page.window.febeulAttribution().color, 'Black');
   page.window.febeulCapture('https://shop.example/?febeul_ref=partner-c');
-  assert.equal(page.window.febeulToken(), 'partner-c'); assert.equal(page.window.febeulAttribution(), null);
+  assert.equal(page.window.febeulToken(), 'partner-c'); assert.equal(page.window.febeulAttribution().token, 'partner-c');
+  assert.equal(page.window.febeulAttribution().productId, undefined);
 });
 
 test('storage/cookie failures and malformed values cannot break capture or order reporting', async () => {
@@ -83,17 +84,26 @@ test('missing, expired and invalid referrals or amounts never contact the partne
 test('concurrent confirmations send one exact RPC payload using the order’s saved referral', async () => {
   let finish;
   const page = browser({ fetcher: () => new Promise(resolve => { finish = resolve; }) });
-  const first = page.window.febeulTrack(orderId, 600, { token: 'original-partner' });
-  const second = page.window.febeulTrack(orderId, 600, { token: 'original-partner' });
+  const purchased = { token: 'original-partner', name: 'Actually purchased product', url: `https://shop.example/product/${other}`, email: 'never-send@example.test' };
+  const first = page.window.febeulTrack(orderId, 600, purchased);
+  const second = page.window.febeulTrack(orderId, 600, purchased);
   await Promise.resolve();
   assert.equal(page.calls.length, 1);
   const [url, options] = page.calls[0];
   assert.equal(url, 'https://xqbbnilrmticusvkzkkq.supabase.co/rest/v1/rpc/track_order');
-  assert.deepEqual(JSON.parse(options.body), { p_tok: 'original-partner', p_oref: orderId, p_amt: 600 });
+  assert.deepEqual(JSON.parse(options.body), { p_tok: 'original-partner', p_oref: orderId, p_amt: 600, p_pname: purchased.name, p_purl: purchased.url });
   assert.equal(options.credentials, 'omit'); assert.equal(options.referrerPolicy, 'no-referrer'); assert.equal(options.keepalive, true);
   finish({ ok: true, json: async () => ({ ok: true }) });
   assert.equal(await first, true); assert.equal(await second, true);
   assert.equal(await page.window.febeulTrack(orderId, 600), true); assert.equal(page.calls.length, 1);
+});
+
+test('the updated package API reports generic referrals and optional purchased product metadata with bounded lengths', async () => {
+  const page = browser({ href: 'https://shop.example/products?febeul_ref=category-partner' });
+  assert.equal(await page.window.febeulTrack(orderId, 100, { name: 'n'.repeat(250), url: 'u'.repeat(600), phone: 'never-send' }), true);
+  assert.deepEqual(JSON.parse(page.calls[0][1].body), { p_tok: 'category-partner', p_oref: orderId, p_amt: 100, p_pname: 'n'.repeat(200), p_purl: 'u'.repeat(500) });
+  assert.equal(await page.window.febeulTrack('another-order', 200), true);
+  assert.deepEqual(JSON.parse(page.calls[1][1].body), { p_tok: 'category-partner', p_oref: 'another-order', p_amt: 200, p_pname: null, p_purl: null });
 });
 
 test('failed RPC calls stay retryable and never throw, including synchronous fetch errors', async () => {
@@ -110,15 +120,15 @@ test('failed RPC calls stay retryable and never throw, including synchronous fet
 test('Axios integration preserves checkout data, ignores unrelated servers and sends only successful confirmed orders', async () => {
   const client = axios.create(); const originalBody = { items: [{ productId: id, quantity: 1 }], couponCode: 'KEEP20', amount: 999, address: { city: 'Delhi' } };
   const seen = [], reports = [];
-  const web = { location: new URL('https://shop.example/checkout'), febeulAttribution: () => ({ token: 'partner-a', productId: id, sku: 'ROSE' }), febeulTrack: (...args) => { reports.push(args); return new Promise(() => {}); } };
+  const web = { location: new URL('https://shop.example/checkout'), febeulToken: () => 'partner-a', febeulTrack: (...args) => { reports.push(args); return new Promise(() => {}); } };
   client.defaults.adapter = async config => { seen.push(JSON.parse(config.data || '{}')); return { config, status: 200, data: config.testResponse || { success: true }, headers: {} }; };
   const remove = installAffiliateTracking(client, web, 'https://api.example');
-  const report = { orderId, token: 'saved-partner', amount: 500 };
+  const report = { orderId, token: 'saved-partner', amount: 500, item: { name: 'Purchased product', url: `https://shop.example/product/${other}` } };
   const response = await client.post('https://api.example/api/order/place', originalBody, { testResponse: { success: true, affiliateTracking: report } });
-  assert.equal(seen[0].febeul_ref, 'partner-a'); assert.equal(seen[0].febeul_product_id, id);
+  assert.equal(seen[0].febeul_ref, 'partner-a'); assert.equal(Object.hasOwn(seen[0], 'febeul_product_id'), false);
   for (const [key, value] of Object.entries(originalBody)) assert.deepEqual(seen[0][key], value);
   assert.equal(Object.hasOwn(originalBody, 'febeul_ref'), false);
-  assert.deepEqual(reports, [[orderId, 500, { token: 'saved-partner' }]]); assert.equal(response.data.success, true);
+  assert.deepEqual(reports, [[orderId, 500, { token: 'saved-partner', ...report.item }]]); assert.equal(response.data.success, true);
   for (const [path, success] of [['/api/cart/add', true], ['/api/order/razorpay', true], ['/api/order/stripe', true], ['/api/order/verifyRazorpay', false]]) {
     await client.post('https://api.example' + path, originalBody, { testResponse: { success, affiliateTracking: report } });
   }
@@ -129,7 +139,7 @@ test('Axios integration preserves checkout data, ignores unrelated servers and s
 });
 
 test('missing or broken SDK functions cannot prevent Axios requests or responses', async () => {
-  const client = axios.create(); const web = { location: new URL('https://shop.example'), febeulAttribution() { throw new Error('blocked'); }, febeulTrack() { throw new Error('blocked'); } };
+  const client = axios.create(); const web = { location: new URL('https://shop.example'), febeulToken() { throw new Error('blocked'); }, febeulTrack() { throw new Error('blocked'); } };
   const data = { success: true, affiliateTracking: { orderId, token: 'partner-a', amount: 1 } };
   client.defaults.adapter = async config => ({ config, status: 200, data, headers: {} });
   const remove = installAffiliateTracking(client, web, 'https://api.example');

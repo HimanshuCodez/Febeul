@@ -20,6 +20,7 @@ const orderSchema = new mongoose.Schema({
     orderTotal: { type: Number, required: true }, // Renamed from 'amount' for clarity
     productAmount: { type: Number, default: 0 }, // Sum of product prices only
     affiliateAttribution: {
+        // New orders need only the token. Keep legacy product context readable.
         type: new mongoose.Schema({ token: String, productId: String, sku: String, color: String }, { _id: false }),
         default: undefined,
     },

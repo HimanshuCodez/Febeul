@@ -10,14 +10,12 @@ export function installAffiliateTracking(axios, browser, backendUrl) {
   const requestId = axios.interceptors.request.use(config => {
     try {
       if (String(config.method).toLowerCase() !== 'post' || !creations.has(pathFor(config))) return config;
-      const attribution = browser.febeulAttribution?.();
-      if (!attribution) return config;
+      const token = browser.febeulToken?.();
+      if (typeof token !== 'string' || !/^[A-Za-z0-9._~-]{1,512}$/.test(token)) return config;
       const stringBody = typeof config.data === 'string';
       const body = stringBody ? JSON.parse(config.data) : config.data;
       if (!body || Object.getPrototypeOf(body) !== Object.prototype) return config;
-      const data = { ...body, febeul_ref: attribution.token, febeul_product_id: attribution.productId,
-        ...(attribution.sku ? { febeul_sku: attribution.sku } : {}),
-        ...(attribution.color ? { febeul_color: attribution.color } : {}) };
+      const data = { ...body, febeul_ref: token };
       config.data = stringBody ? JSON.stringify(data) : data;
     } catch { /* Tracking cannot reject or change the outcome of a shopping request. */ }
     return config;
@@ -28,7 +26,10 @@ export function installAffiliateTracking(axios, browser, backendUrl) {
       const report = response.data.affiliateTracking;
       if (!report || typeof report.orderId !== 'string' || !/^[a-f0-9]{24}$/i.test(report.orderId) || typeof report.token !== 'string' || !Number.isFinite(report.amount) || report.amount <= 0) return response;
       // Do not await: slow/offline partner tracking cannot delay success or navigation.
-      Promise.resolve(browser.febeulTrack?.(report.orderId, report.amount, { token: report.token })).catch(() => {});
+      Promise.resolve(browser.febeulTrack?.(report.orderId, report.amount, {
+        token: report.token,
+        ...(report.item ? { name: report.item.name, url: report.item.url } : {}),
+      })).catch(() => {});
     } catch { /* Preserve the exact original checkout response. */ }
     return response;
   });
