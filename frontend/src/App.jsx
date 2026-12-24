@@ -188,7 +188,7 @@ const AppContent = () => {
     <div data-storefront-theme={activeTheme} style={storefrontThemeStyle(activeTheme)}>
       <ScrollToTop />
       <Toaster />
-      <SwipingMessages className={activeTheme !== 'none' ? 'mobile-only seasonal-mobile-message' : 'mobile-only'} showSocials={false}/>
+      {showHeaderFooter && <SwipingMessages className={activeTheme !== 'none' ? 'mobile-only seasonal-mobile-message' : 'mobile-only'} showSocials={false}/>}
       {showHeaderFooter && <Header />}
       <Routes>
         {/* Default route - Home */}
