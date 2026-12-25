@@ -317,8 +317,8 @@ export default function Header() {
               <nav className="christmas-navigation bg-black border-b">
                 {/* Desktop Menu */}
                 <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
-                  <div className="flex items-center justify-center md:justify-between h-14">
-                    <div className="christmas-category-links pl-2 gap-10 flex items-center space-x-12">
+                  <div className="flex h-14 items-center justify-center">
+                    <div className="christmas-category-links flex items-center gap-2 lg:gap-5 xl:gap-8">
                       {navigation.filter(item => item.title !== "BESTSELLERS").map((item, index) => (
                         <div key={index} className="relative group">
                           <Link
