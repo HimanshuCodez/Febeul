@@ -446,6 +446,7 @@ export default function FebeulLuxe() {
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCoupon())}
                 placeholder={pageText('coupon', 'placeholder', 'Have a coupon?')}
                 aria-label={pageText('coupon', 'placeholder', 'Have a coupon?') || 'Coupon code'}
+                aria-describedby="luxe-coupon-eligibility"
                 className="min-w-0 flex-1 bg-[var(--luxe-card-background-color)] px-4 py-2.5 border border-[var(--luxe-border-soft)] rounded-xl text-xs [font-family:var(--luxe-body-font)] font-bold uppercase tracking-wider text-[var(--luxe-heading-color)] placeholder:text-[var(--luxe-placeholder)] placeholder:normal-case placeholder:font-medium focus:outline-none focus:border-[var(--luxe-heading-color)] transition-all"
               />
               <button
@@ -473,6 +474,8 @@ export default function FebeulLuxe() {
             </div>
           )}
         </div>
+
+        {!appliedCoupon && <p id="luxe-coupon-eligibility" className="-mt-5 mb-6 text-xs [font-family:var(--luxe-body-font)] text-[var(--luxe-description-color)]">Only Luxe membership coupons can be applied.</p>}
 
         <button
           onClick={handlePayment}

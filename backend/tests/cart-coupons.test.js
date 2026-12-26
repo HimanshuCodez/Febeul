@@ -230,3 +230,26 @@ test('wrong-SKU and membership codes fail before charging while mixed checkout d
   assert.equal(saved.couponDiscount, 1);
   assert.equal(saved.orderTotal, 59);
 });
+
+test('membership payment creation rejects pasted shopping coupons and accepts membership coupons at the correct price', async () => {
+  await couponModel.create([
+    { code: 'LUXESHOP', discountType: 'fixed', discountValue: 20, userType: 'luxe', isLifetime: true },
+    { code: 'JOIN30', discountType: 'fixed', discountValue: 30, userType: 'membership', isLifetime: true },
+  ]);
+  await userModel.updateOne({ _id: user._id }, { $set: { isLuxeMember: true, luxeMembershipExpires: new Date('2099-12-31') } });
+  const membership = { productId: '60d5ecb8b3b1c8e1e8e8e8e8', name: 'Febeul Luxe Membership', quantity: 1, price: 1 };
+  for (const method of ['razorpay', 'stripe']) {
+    for (const code of ['FIXED1', 'PERCENT20', 'LUXESHOP']) {
+      const rejected = await request(`/order/${method}`, { items: [membership], couponCode: code, couponDiscount: 999, address: { state: 'Delhi' } });
+      assert.equal(rejected.data.success, false);
+      assert.equal(await orderModel.countDocuments(), 0);
+      assert.equal((await couponModel.findOne({ code })).usageCount, 0);
+    }
+  }
+  const gateway = nock('https://api.razorpay.com').post('/v1/orders', body => body.amount === 9900).reply(200, { id: 'order_luxe_coupon', status: 'created' });
+  const result = await request('/order/razorpay', { items: [membership], couponCode: 'JOIN30', address: { state: 'Delhi' } });
+  assert.equal(result.data.success, true); assert.equal(gateway.isDone(), true);
+  const saved = await orderModel.findOne();
+  assert.equal(saved.productAmount, 129); assert.equal(saved.couponDiscount, 30); assert.equal(saved.orderTotal, 99);
+  assert.equal((await couponModel.findOne({ code: 'JOIN30' })).usageCount, 0);
+});

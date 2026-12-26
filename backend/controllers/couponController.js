@@ -472,6 +472,9 @@ export const applyProductCoupon = async (req, res) => {
         if (coupon.userType === 'membership' && productItem.sku !== 'LUXE-MEMBERSHIP') {
             return res.status(400).json({ success: false, message: 'This coupon is valid for Luxe membership only.' });
         }
+        if (productItem.sku === 'LUXE-MEMBERSHIP' && coupon.userType !== 'membership') {
+            return res.status(400).json({ success: false, message: 'Only Luxe membership coupons can be applied to a membership purchase.' });
+        }
 
         if (coupon.usageLimit && coupon.usageCount >= coupon.usageLimit) {
             return res.status(400).json({ success: false, message: 'Coupon has reached its usage limit.' });

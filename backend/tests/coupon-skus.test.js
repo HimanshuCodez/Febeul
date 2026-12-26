@@ -148,6 +148,26 @@ test('membership purchase coupons are listed only for the membership page', asyn
     assert.equal(cart.data.discountAmount, undefined);
   });
 
+  await t.test('regular shopping and Luxe-member shopping codes cannot discount a membership purchase', async () => {
+    const membership = { sku: 'LUXE-MEMBERSHIP', name: 'Febeul Luxe Membership', price: 129, quantity: 1 };
+    const message = 'Only Luxe membership coupons can be applied to a membership purchase.';
+    try {
+      for (const isLuxeMember of [false, true]) {
+        const shopper = await userModel.findByIdAndUpdate(customer._id, { isLuxeMember, luxeMembershipExpires: new Date('2099-12-31') }, { new: true });
+        for (const code of ['ANY20', 'LUXESHOP']) {
+          const preview = await request('/apply-product-coupon', { code, productItem: membership });
+          assert.equal(preview.status, 400);
+          assert.deepEqual(preview.data, { success: false, message });
+          const savedCoupon = await couponModel.findOne({ code });
+          for (const method of ['Razorpay', 'Stripe']) assert.throws(() => couponDiscountFor(savedCoupon, [membership], shopper, method), { message });
+        }
+        assert.equal(couponDiscountFor(await couponModel.findOne({ code: 'JOIN30' }), [membership], shopper, 'Razorpay'), 30);
+      }
+    } finally {
+      await userModel.findByIdAndUpdate(customer._id, { isLuxeMember: false });
+    }
+  });
+
   await t.test('checkout rejects membership coupons for members, non-members, mixed carts and misleading item names', async () => {
     const membership = { sku: 'LUXE-MEMBERSHIP', name: 'Febeul Luxe Membership', price: 129, quantity: 1 };
     const product = { sku: 'STYLE-ROSE', price: 500, quantity: 1 };

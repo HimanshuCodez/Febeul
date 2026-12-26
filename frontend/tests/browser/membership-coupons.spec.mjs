@@ -43,8 +43,10 @@ async function fixture(page, { signedIn = false, member = false, unavailable = f
         ] } });
       }
       if (url.pathname === '/api/coupon/apply-product-coupon') {
-        state.applied.push({ body: request.postDataJSON(), token: request.headers().token });
-        return route.fulfill({ json: { success: true, code: 'JOIN30', discountAmount: 30 } });
+        const body = request.postDataJSON();
+        state.applied.push({ body, token: request.headers().token });
+        if (!['JOIN30', 'JOIN10PERCENT', 'PRIVATEJOIN'].includes(body.code)) return route.fulfill({ status: 400, json: { success: false, message: 'Only Luxe membership coupons can be applied to a membership purchase.' } });
+        return route.fulfill({ json: { success: true, code: body.code, discountAmount: 30 } });
       }
       return route.fulfill({ json: { success: true, content: null, products: [], wishlist: [], cartItems: [], messages: [] } });
     }
@@ -102,6 +104,28 @@ test('manual entry remains available when offer loading fails', async ({ page })
   await expect(page.getByRole('region', { name: 'Luxe membership coupons' })).toHaveCount(0);
   await input.fill('MYCODE');
   await expect(page.getByRole('button', { name: 'Apply', exact: true })).toBeEnabled();
+  expect(state.errors).toEqual([]);
+});
+
+test('pasted shopping coupons show the membership restriction without a discount and a valid manual membership code still works', async ({ page }) => {
+  const state = await fixture(page, { signedIn: true });
+  await page.goto(shop + '/luxe');
+  const input = page.getByRole('textbox', { name: 'Have a coupon?' });
+  await expect(input).toHaveAccessibleDescription('Only Luxe membership coupons can be applied.');
+  for (const code of ['SHOPPING', 'LUXESHOPPING']) {
+    await input.fill(code);
+    await page.getByRole('button', { name: 'Apply', exact: true }).click();
+    await expect(page.getByText('Only Luxe membership coupons can be applied to a membership purchase.').first()).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
+    await expect(page.getByText('\u20b9129', { exact: true })).toBeVisible();
+    await expect(input).toHaveValue(code);
+  }
+  // Selected-customer coupons may be entered manually even when absent from the offer list.
+  await input.fill('PRIVATEJOIN');
+  await page.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toBeVisible();
+  await expect(page.getByText('\u20b999', { exact: true })).toBeVisible();
+  expect(state.applied.map(request => request.body.code)).toEqual(['SHOPPING', 'LUXESHOPPING', 'PRIVATEJOIN']);
   expect(state.errors).toEqual([]);
 });
 
