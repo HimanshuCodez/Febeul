@@ -1,0 +1,7 @@
+[
+  { "_id": "507f1f77bcf86cd799439011", "name": "Rose Satin Set", "description": "Satin camisole and shorts.", "category": "PAJAMAS", "fabric": "Satin", "materialComposition": "95% polyester, 5% elastane", "includedComponents": "Camisole and shorts", "sizes": ["M", "L"], "variations": [{ "color": "Rose", "sku": "ROSE", "images": ["https://images.example/rose.jpg"], "sizes": [{ "size": "M", "price": 1299, "mrp": 1499, "stock": 3 }, { "size": "L", "price": 1399, "mrp": 1599, "stock": 0 }] }] },
+  { "_id": "507f1f77bcf86cd799439012", "name": "Satin Robe", "description": "A satin robe.", "category": "NIGHTY", "fabric": "Satin", "materialComposition": "100% polyester", "sizes": ["M"], "variations": [{ "color": "Black", "sku": "ROBE", "images": ["https://images.example/robe.jpg"], "sizes": [{ "size": "M", "price": 2499, "mrp": 2999, "stock": 2 }] }] },
+  { "_id": "507f1f77bcf86cd799439013", "name": "Net Babydoll", "description": "A net babydoll.", "category": "BABYDOLL", "fabric": "Net", "sizes": ["M"], "variations": [{ "color": "Red", "sku": "BABY", "images": ["https://images.example/baby.jpg"], "sizes": [{ "size": "M", "price": 999, "mrp": 1299, "stock": 2 }] }] },
+  { "_id": "507f1f77bcf86cd799439014", "name": "Unpublished draft", "description": "Never public", "category": "BABYDOLL", "isActive": false, "variations": [] },
+  { "_id": "507f1f77bcf86cd799439015", "name": "Private Luxe item", "description": "Never public", "category": "BABYDOLL", "isLuxePrive": true, "variations": [] }
+]

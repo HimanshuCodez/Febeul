@@ -1,0 +1,7 @@
+# Public search access applies to OAI-SearchBot, Googlebot and Bingbot.
+# GPTBot training preferences are a separate owner decision.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://www.febeul.com/sitemap.xml

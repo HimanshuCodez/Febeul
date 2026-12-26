@@ -901,6 +901,7 @@ const ProductDetailPage = () => {
                       <div className="text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] mb-3">    
                          Size: <span className="text-black">{selectedSizeValue || 'Select'}</span>
                       </div>
+                      <p className="mb-3 text-xs text-gray-600"><Link to="/guides/nightwear-size-guide" className="underline underline-offset-4 hover:text-pink-700">How to measure and choose your nightwear size</Link></p>
                       <div className="flex gap-2 flex-wrap">
                         {selectedVariation.sizes?.map((sizeData) => {
                           const isSizeOutOfStock = Number(sizeData.stock) <= 0;

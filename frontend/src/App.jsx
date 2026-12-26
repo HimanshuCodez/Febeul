@@ -54,6 +54,11 @@ import AffiliateTracking from './affiliate/AffiliateTracking';
 import useThemeStore, { refreshStorefrontTheme, startStorefrontThemeSync } from './store/themeStore';
 import { storefrontThemeStyle } from '../../shared/storefrontTheme.js';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
+import { SeoCatalogProvider } from './seo/catalog';
+import SeoManager from './seo/SeoManager';
+import SeoLoadingPreview from './seo/SeoLoadingPreview';
+import SatinCollection from './Pages/SatinCollection';
+import ShoppingGuide from './Pages/ShoppingGuide';
 
 const AppContent = () => {
   const location = useLocation();
@@ -167,7 +172,7 @@ const AppContent = () => {
 
   // Show loader while fetching maintenance settings OR waiting for auth profile
   if (isLoading || isAuthLoading) {
-    return <FebeulLoader />;
+    return <SeoLoadingPreview fallback={<FebeulLoader />} />;
   }
 
   // If maintenance mode is on and user is NOT an admin/staff, show maintenance page
@@ -205,6 +210,10 @@ const AppContent = () => {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/product/:productId" element={<ProductPage />} />
         <Route path="/products" element={<AllProducts />} />
+        <Route path="/collections/satin-nightwear" element={<SatinCollection />} />
+        <Route path="/collections/babydoll-nightwear" element={<Navigate to="/products/babydoll" replace />} />
+        <Route path="/guides" element={<ShoppingGuide />} />
+        <Route path="/guides/:slug" element={<ShoppingGuide />} />
         <Route
           path="/products/:category/:filterKey/:filterValue"
           element={<AllProducts />}
@@ -249,10 +258,13 @@ const AppContent = () => {
 const App = () => {
   return (
     <Router>
-      <AffiliateTracking />
-      <AutomaticNotificationPermission />
-      <AnalyticsConsent />
-      <AppContent />
+      <SeoCatalogProvider>
+        <SeoManager />
+        <AffiliateTracking />
+        <AutomaticNotificationPermission />
+        <AnalyticsConsent />
+        <AppContent />
+      </SeoCatalogProvider>
     </Router>
   );
 };

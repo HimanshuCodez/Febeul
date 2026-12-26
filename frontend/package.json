@@ -12,8 +12,11 @@
     "test:analytics:browser": "playwright test --config playwright.analytics.config.mjs",
     "dev": "vite",
     "build": "vite build",
+    "build:vercel": "vite build && node scripts/prepare-seo.mjs",
+    "vercel-build": "npm run build:vercel",
     "lint": "eslint .",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "preview:seo": "node scripts/preview-seo.mjs"
   },
   "dependencies": {
     "@react-oauth/google": "^0.13.4",

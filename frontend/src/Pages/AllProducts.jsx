@@ -240,6 +240,7 @@ const AllProducts = () => {
                {category ? category.replace(/-/g, ' ') : 'Our Collections'}
             </h1>
             <p className="text-sm text-gray-500 font-light">{filteredProducts.length} items found</p>
+            <p className="mt-3 max-w-2xl text-xs leading-6 text-gray-500">Compare each style's fabric composition, available sizes and included pieces. Check the product details for lining, stretch and strap adjustment, or <Link to="/support" className="underline">ask support</Link> when a detail is not listed. <Link to="/guides/nightwear-size-guide" className="text-pink-700 underline">Nightwear size guide</Link></p>
           </div>
           
           <div className="flex items-center gap-6">

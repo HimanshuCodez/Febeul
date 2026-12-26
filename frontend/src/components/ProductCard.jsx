@@ -10,7 +10,7 @@ import ProductCouponBadges from './ProductCouponBadges';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
-const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
+const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = true }) => {
   const [isHovered, setIsHovered] = useState(false);
   const [wishlistedSkus, setWishlistedSkus] = useState([]);
   const [activeVariationIndex, setActiveVariationIndex] = useState(() => {
@@ -109,8 +109,8 @@ const ProductCard = ({ product, onWishlistToggle, initialSku }) => {
   return (
     <Motion.div
       layout
-      initial={{ opacity: 0, y: 30 }}
-      whileInView={{ opacity: 1, y: 0 }}
+      initial={revealOnScroll ? { opacity: 0, y: 30 } : false}
+      whileInView={revealOnScroll ? { opacity: 1, y: 0 } : undefined}
       viewport={{ once: true, margin: "-50px" }}
       whileHover={{ y: -8 }}
       transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}

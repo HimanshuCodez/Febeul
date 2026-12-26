@@ -11,6 +11,8 @@ node_modules
 test-results/
 dist
 dist-ssr
+seo/template.html
+seo/compiled/
 *.local
 
 # Editor directories and files

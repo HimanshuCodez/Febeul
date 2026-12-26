@@ -1,0 +1,143 @@
+{
+  "checkedAt": "2026-12-26T06:38:02.854Z",
+  "preferredHost": "https://www.febeul.com",
+  "endpoints": [
+    {
+      "path": "/robots.txt",
+      "status": 200,
+      "finalUrl": "https://www.febeul.com/robots.txt",
+      "contentType": "text/html; charset=utf-8",
+      "result": "Incorrect: SPA HTML rather than robots text"
+    },
+    {
+      "path": "/sitemap.xml",
+      "status": 200,
+      "finalUrl": "https://www.febeul.com/sitemap.xml",
+      "contentType": "text/html; charset=utf-8",
+      "result": "Incorrect: SPA HTML rather than XML sitemap"
+    }
+  ],
+  "pages": [
+    {
+      "requested": "https://www.febeul.com/",
+      "final": "https://www.febeul.com/",
+      "status": 200,
+      "renderedStatus": 200,
+      "xRobots": null,
+      "initialTitle": "FEBEUL",
+      "initialCanonical": null,
+      "initialBody": "FEBEUL",
+      "rendered": {
+        "title": "FEBEUL",
+        "canonical": null,
+        "robots": null,
+        "h1": [],
+        "body": "Your cookie choices\n\nEssential storage keeps sign-in, your bag and checkout working. Optional analytics helps us understand shopping activity using browser IDs and, when signed in, your account ID. It stays off until you accept. Privacy policy\n\nAccept all\nReject optional\nManage preferences\nFree Shipping on Orders Over Rs 499\nRegister To Get 10% Off: CODE: FNEW10\n2 Days Return And Exchange Policy\nHelp\nBABYDOLL\nLINGERIE\nNIGHTY\nPAJAMAS\nNEW & NOW\nGIFT WRAP 🎁\nLUXE PRIVE SALE\nFree shipping\non orders over Rs.499\nScan & Shop\nAvailable on Amazon\nFREE RETURN\n3-Days free return\n\nJOIN NOW & SAVE 15% ON MEMBERSHIP!\n\nUSE DISCOUNT CODE: luxe15\n\nJOIN NOW\nSUITABLE FOR DIFFERENT STYLES\nTeddyS & Bodysuits\nSatin Babydoll\nNet Nighty\nGarter Lingerie\nSatin Pj\nSkirt Babydoll\nSheer Mesh\nEye Mask Dress\nSilk Nighty\n\nCOLLECTION\n\nTrendings\nBrowse the full collection\n\nCOLLECTION\n\nOur Best Seller\nThe most popular picks\n📍\n\nDelhi, India\n\nChat with us on WhatsApp\n📧\nSupport@Febeul.com\n\nTimings: 10:00 AM to 6:30 PM (Monday–Saturday)\n\nQUICK LINKS\nHome\nBabydoll\nLingerie\nPajamas\nNighty\nBestseller\nSUPPORT\nMy Orders\nReturn & Refund\nGrievance Redressals\nPayment Policy\nFAQs\nContact Us\nPOLICIES\nCookie settings\nReview & Rating\nTerms & Conditions\nData Privacy\nLuxe membership policy\nGift Wrap Policy\n\n© 2026 Febeul.com. All Rights Reserved",
+        "links": 71
+      }
+    },
+    {
+      "requested": "https://www.febeul.com/products/babydoll",
+      "final": "https://www.febeul.com/products/babydoll",
+      "status": 200,
+      "renderedStatus": 200,
+      "xRobots": null,
+      "initialTitle": "FEBEUL",
+      "initialCanonical": null,
+      "initialBody": "FEBEUL",
+      "rendered": {
+        "title": "FEBEUL",
+        "canonical": null,
+        "robots": null,
+        "h1": [
+          "babydoll"
+        ],
+        "body": "Your cookie choices\n\nEssential storage keeps sign-in, your bag and checkout working. Optional analytics helps us understand shopping activity using browser IDs and, when signed in, your account ID. It stays off until you accept. Privacy policy\n\nAccept all\nReject optional\nManage preferences\nFree Shipping on Orders Over Rs 499\nRegister To Get 10% Off: CODE: FNEW10\n2 Days Return And Exchange Policy\nHelp\nBABYDOLL\nLINGERIE\nNIGHTY\nPAJAMAS\nNEW & NOW\nGIFT WRAP 🎁\nLUXE PRIVE SALE\nHOME\nBABYDOLL\nBabydoll\n\n0 items found\n\nHIDE FILTERS\nFeatured\nNewest\nPrice Low-High\nPrice High-Low\nCATEGORIES\nPRICE RANGE\nCOLORS\nSIZE\n📍\n\nDelhi, India\n\nChat with us on WhatsApp\n📧\nSupport@Febeul.com\n\nTimings: 10:00 AM to 6:30 PM (Monday–Saturday)\n\nQUICK LINKS\nHome\nBabydoll\nLingerie\nPajamas\nNighty\nBestseller\nSUPPORT\nMy Orders\nReturn & Refund\nGrievance Redressals\nPayment Policy\nFAQs\nContact Us\nPOLICIES\nCookie settings\nReview & Rating\nTerms & Conditions\nData Privacy\nLuxe membership policy\nGift Wrap Policy\n\n© 2026 Febeul.com. All Rights Reserved",
+        "links": 60
+      }
+    },
+    {
+      "requested": "https://www.febeul.com/product/6a4e61ab125e7922ac205bb9",
+      "final": "https://www.febeul.com/product/6a4e61ab125e7922ac205bb9",
+      "status": 200,
+      "renderedStatus": 200,
+      "xRobots": null,
+      "initialTitle": "FEBEUL",
+      "initialCanonical": null,
+      "initialBody": "FEBEUL",
+      "rendered": {
+        "title": "FEBEUL",
+        "canonical": null,
+        "robots": null,
+        "h1": [
+          "Women Sexy Sheer Mesh Bodycon Mini Dress with Sleeves - Criss Cross Open Back Babydoll - Cowl Neck"
+        ],
+        "body": "Your cookie choices\n\nEssential storage keeps sign-in, your bag and checkout working. Optional analytics helps us understand shopping activity using browser IDs and, when signed in, your account ID. It stays off until you accept. Privacy policy\n\nAccept all\nReject optional\nManage preferences\nFree Shipping on Orders Over Rs 499\n🎉 Sign Up & Get 30% OFF 💕 \"XQA0TIR5\"\n2 Days Return And Exchange Policy\nAvailable on Myntra\nDelhi & NCR-FREE 1-DAY DELIVERY!\nHelp\nBABYDOLL\nLINGERIE\nNIGHTY\nPAJAMAS\nNEW & NOW\nGIFT WRAP 🎁\nLUXE PRIVE SALE\nFEBEUL\nFEBEUL\n32%\n\nElegance - Douceur - Amour\n\nHOME\nBABYDOLL\nWOMEN SEXY SHEER MESH BODYCON MINI DRESS WITH SLEEVES - CRISS CROSS OPEN BACK BABYDOLL - COWL NECK\nWomen Sexy Sheer Mesh Bodycon Mini Dress with Sleeves - Criss Cross Open Back Babydoll - Cowl Neck\n5.0\n1 REVIEWS\n₹1,399\n₹1,899\n26% OFF\nCOLOR: WINE RED\nSIZE: FREE SIZE\nFree Size\n\nEXPRESS SHIPPING\n\nEstimated arrival: 5 to 7 Days\n\nSELECT DESTINATION\nADD TO BAG\nBUY IT NOW\nLoading coupons...\nSPECIFICATIONS\nPRODUCT CATEGORY\nBABYDOLL\nMATERIAL TYPE\nNet\nMATERIAL COMPOSITION\n98% Net, 2% Lace\nFABRIC\nNet\nPATTERN\nSolid\nNECK\nCowl Neck\nVIEW ALL SPECIFICATIONS\nPRODUCT DESCRIPTION\nLingerie for women is made of 95% Polyester and 5% Spandex. The fabric is stretchy and comfortable, this lingerie dress features a sheer Mesh design, mesh will not dig into the skin\nFeatures: negligee set, cowl neck, backless, criss-cross back, bodycon fit, see through dress, mesh lingerie nightgown chemise\nStyle:Lingerie for women/lace li",
+        "links": 70
+      }
+    },
+    {
+      "requested": "https://www.febeul.com/product/6a4e65b7125e7922ac205cb8",
+      "final": "https://www.febeul.com/product/6a4e65b7125e7922ac205cb8",
+      "status": 200,
+      "renderedStatus": 200,
+      "xRobots": null,
+      "initialTitle": "FEBEUL",
+      "initialCanonical": null,
+      "initialBody": "FEBEUL",
+      "rendered": {
+        "title": "FEBEUL",
+        "canonical": null,
+        "robots": null,
+        "h1": [
+          "Women sexy Front Closer Babydoll"
+        ],
+        "body": "Your cookie choices\n\nEssential storage keeps sign-in, your bag and checkout working. Optional analytics helps us understand shopping activity using browser IDs and, when signed in, your account ID. It stays off until you accept. Privacy policy\n\nAccept all\nReject optional\nManage preferences\nFree Shipping on Orders Over Rs 499\n🎉 Sign Up & Get 30% OFF 💕 \"XQA0TIR5\"\n2 Days Return And Exchange Policy\nAvailable on Myntra\nDelhi & NCR-FREE 1-DAY DELIVERY!\nHelp\nBABYDOLL\nLINGERIE\nNIGHTY\nPAJAMAS\nNEW & NOW\nGIFT WRAP 🎁\nLUXE PRIVE SALE\nFEBEUL\nFEBEUL\n27%\n\nElegance - Douceur - Amour\n\nHOME\nBABYDOLL\nWOMEN SEXY FRONT CLOSER BABYDOLL\nWomen sexy Front Closer Babydoll\n0.0\n0 REVIEWS\n₹1,299\n₹1,899\n32% OFF\nCOLOR: BLACK\nSIZE: FREE SIZE\nFree Size\n\nEXPRESS SHIPPING\n\nEstimated arrival: 5 to 7 Days\n\nSELECT DESTINATION\nADD TO BAG\nBUY IT NOW\nLoading coupons...\nSPECIFICATIONS\nPRODUCT CATEGORY\nBABYDOLL\nMATERIAL TYPE\nLace, Net\nMATERIAL COMPOSITION\n65% Lace, 35% Net\nFABRIC\nNet\nPATTERN\nSolid\nNECK\nV-Neck\nVIEW ALL SPECIFICATIONS\nPRODUCT DESCRIPTION\nMaterial: Febeul women sexy lingerie set is made of full lace & net, the lace fabric is soft, stretchy, and lightweight\nDesign:This lace lingerie dress features lace cup with front closure that helps create a beautiful bust line, and you can decide whether to open it or not according to your preference. Flattering and full asymmetrical hem to highlights your elongated legs' line, adjustable spaghetti straps to offer perfect fit.\nStyle: Lace lingerie sets for women, li",
+        "links": 70
+      }
+    }
+  ],
+  "redirectChains": [
+    [
+      {
+        "url": "http://febeul.com/",
+        "status": 308,
+        "location": "https://febeul.com/"
+      },
+      {
+        "url": "https://febeul.com/",
+        "status": 308,
+        "location": "https://www.febeul.com/"
+      },
+      {
+        "url": "https://www.febeul.com/",
+        "status": 200,
+        "location": null
+      }
+    ],
+    [
+      {
+        "url": "https://febeul.com/",
+        "status": 308,
+        "location": "https://www.febeul.com/"
+      },
+      {
+        "url": "https://www.febeul.com/",
+        "status": 200,
+        "location": null
+      }
+    ],
+    [
+      {
+        "url": "http://www.febeul.com/",
+        "status": 308,
+        "location": "https://www.febeul.com/"
+      },
+      {
+        "url": "https://www.febeul.com/",
+        "status": 200,
+        "location": null
+      }
+    ]
+  ]
+}

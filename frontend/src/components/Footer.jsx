@@ -98,6 +98,9 @@ const Footer = () => {
               </h3>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/Profile" state={{ activeTab: "orders" }} className="hover:text-white">My Orders</Link></li>
+                <li><Link to="/guides/nightwear-size-guide" className="hover:text-white">Nightwear size guide</Link></li>
+                <li><Link to="/guides/nightwear-gifts" className="hover:text-white">Nightwear gift guide</Link></li>
+                <li><Link to="/collections/satin-nightwear" className="hover:text-white">Satin nightwear</Link></li>
                 <li><Link to="/ReturnRefund" target="_blank" rel="noopener noreferrer" className="hover:text-white">Return & Refund</Link></li>
                 <li><Link to="/GrievanceRedressals" target="_blank" rel="noopener noreferrer" className="hover:text-white">Grievance Redressals</Link></li>
                 <li><Link to="/PaymentPolicy" target="_blank" rel="noopener noreferrer" className="hover:text-white">Payment Policy</Link></li>

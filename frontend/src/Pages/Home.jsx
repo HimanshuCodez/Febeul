@@ -16,6 +16,7 @@ import FebeulMembership from '../components/Membership'
 import HomeGiftOffer from '../components/HomeGiftOffer'
 import { SeasonalAtmosphere } from '../components/SeasonalDecor'
 import useThemeStore from '../store/themeStore'
+import ShoppingDiscovery from '../components/ShoppingDiscovery'
 
 const SectionHeading = ({ title, subtitle, subtitleLink }) => (
   <div className="home-collection-heading mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
@@ -80,7 +81,7 @@ const Home = () => {
         />
         <BestSellerCarousel />
       </section>
-      {/* <div><Aboutt /></div> */}
+      <ShoppingDiscovery />
 
     </div>
   )

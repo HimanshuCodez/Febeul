@@ -1,8 +1,17 @@
 {
+  "buildCommand": "npm run build:vercel",
+  "functions": {
+    "api/storefront.js": { "includeFiles": "seo/template.html", "maxDuration": 30 }
+  },
+  "redirects": [
+    { "source": "/:path*", "has": [{ "type": "host", "value": "febeul.com" }], "destination": "https://www.febeul.com/:path*", "permanent": true },
+    { "source": "/collections/babydoll-nightwear", "destination": "/products/babydoll", "permanent": true },
+    { "source": "/index.html", "destination": "/", "permanent": true }
+  ],
   "rewrites": [
     {
       "source": "/(.*)",
-      "destination": "/"
+      "destination": "/api/storefront?seo_path=/$1"
     }
   ],
   "headers": [
