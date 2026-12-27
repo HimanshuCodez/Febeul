@@ -316,9 +316,9 @@ export default function Header() {
               {/* Navigation */}
               <nav className="christmas-navigation bg-black border-b">
                 {/* Desktop Menu */}
-                <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
-                  <div className="flex h-14 items-center justify-center">
-                    <div className="christmas-category-links flex items-center gap-2 lg:gap-5 xl:gap-8">
+                <div className="w-full px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
+                  <div className="flex h-14 items-center">
+                    <div className="christmas-category-links flex w-full items-center justify-around">
                       {navigation.filter(item => item.title !== "BESTSELLERS").map((item, index) => (
                         <div key={index} className="relative group">
                           <Link
@@ -334,7 +334,7 @@ export default function Header() {
                                 : `/products/${item.title.replace(/ /g, "-").replace("🎁", "").toLowerCase()}`
                             )}
                             onClick={(e) => item.megaMenu && e.preventDefault()}
-                            className="py-4 text-sm font-medium text-white hover:bg-[#f9aeaf] rounded-md hover:text-black flex items-center transition-colors"
+                            className="py-4 text-sm font-medium text-white hover:bg-[#f9aeaf] rounded-md hover:text-black flex items-center whitespace-nowrap transition-colors"
                           >
                             {item.title}
                             {(item.dropdown || item.megaMenu) && (

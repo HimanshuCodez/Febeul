@@ -43,7 +43,6 @@
 .seasonal-header .christmas-logo-link > img { filter: var(--seasonal-logo-filter, brightness(0) invert(1)); }
 .christmas-hat { position: absolute; width: 42px; height: 37px; right: 7px; top: -21px; transform: rotate(14deg); filter: drop-shadow(0 2px 2px #061b2452); pointer-events: none; }
 .seasonal-header .christmas-navigation { background: var(--seasonal-nav, #102f27); border-bottom: 1px solid #e2c9984d; }
-.seasonal-header .christmas-category-links { gap: clamp(7px, 1.7vw, 27px); }
 .seasonal-header .christmas-category-links > :not([hidden]) ~ :not([hidden]) { margin-left: 0; margin-right: 0; }
 .seasonal-header .christmas-category-links > .group > a { padding-left: 5px; padding-right: 5px; color: #f8ebd3; font-size: 11px; letter-spacing: 0.075em; }
 .seasonal-header .christmas-category-links > .group > a:hover { color: #fff9ed; background: #ffffff0f; }
