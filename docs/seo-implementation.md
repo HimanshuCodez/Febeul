@@ -21,6 +21,21 @@ HTTPS apex already redirects permanently to `https://www.febeul.com/`. The HTTP
 apex has two permanent hops: HTTP apex → HTTPS apex → HTTPS www. HTTP www has one
 hop to HTTPS www. The existing preferred www host is retained.
 
+## Live verification: 27 December 2026
+
+The corrected storefront was already live when the deployment request was checked.
+The homepage, sign-in page, robots file, XML sitemap, babydoll collection and two
+sample products all returned HTTP 200. Public pages had their www canonical URLs
+and indexable metadata; sign-in/profile had both noindex metadata and response headers.
+The homepage, collection and both products also rendered successfully in a browser,
+with no failed storefront/backend resources observed during those checks.
+
+Public requests using OAI-SearchBot, Googlebot and bingbot user-agent headers returned
+200 with HTML content. This is not verification of real crawler IPs or a private CDN
+log review. The owner chose to submit the sitemap manually; no Google/Bing submission
+or authenticated URL inspection was performed. See the saved
+[live verification record](./seo-live-verification-2026-12-27.json).
+
 ## Implemented
 
 - A public Vercel renderer serves useful HTML, product/collection links, page titles,

@@ -1,0 +1,172 @@
+{
+  "checkedAt": "2026-12-27T03:52:01.331Z",
+  "pages": [
+    {
+      "url": "https://www.febeul.com/",
+      "final": "https://www.febeul.com/",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "cache": "HIT",
+      "xRobots": null,
+      "canonical": "https://www.febeul.com/",
+      "robots": "index,follow,max-image-preview:large",
+      "title": "FEBEUL | Nightwear &amp; Lingerie in India",
+      "hasH1": true,
+      "bodyBytes": 63341,
+      "rendered": {
+        "title": "FEBEUL | Nightwear & Lingerie in India",
+        "canonical": "https://www.febeul.com/",
+        "h1": [
+          "Nightwear & lingerie by FEBEUL"
+        ],
+        "scripts": [
+          "https://www.febeul.com/assets/index-9JQSvykf.js"
+        ]
+      }
+    },
+    {
+      "url": "https://www.febeul.com/robots.txt",
+      "final": "https://www.febeul.com/robots.txt",
+      "status": 200,
+      "type": "text/plain; charset=utf-8",
+      "cache": "MISS",
+      "xRobots": null,
+      "canonical": null,
+      "robots": null,
+      "title": null,
+      "hasH1": false,
+      "bodyBytes": 217
+    },
+    {
+      "url": "https://www.febeul.com/sitemap.xml",
+      "final": "https://www.febeul.com/sitemap.xml",
+      "status": 200,
+      "type": "application/xml; charset=utf-8",
+      "cache": "HIT",
+      "xRobots": null,
+      "canonical": null,
+      "robots": null,
+      "title": null,
+      "hasH1": false,
+      "bodyBytes": 2008
+    },
+    {
+      "url": "https://www.febeul.com/products/babydoll",
+      "final": "https://www.febeul.com/products/babydoll",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "cache": "MISS",
+      "xRobots": null,
+      "canonical": "https://www.febeul.com/products/babydoll",
+      "robots": "index,follow,max-image-preview:large",
+      "title": "Babydoll nightwear in India | FEBEUL",
+      "hasH1": true,
+      "bodyBytes": 64108,
+      "rendered": {
+        "title": "Babydoll nightwear in India | FEBEUL",
+        "canonical": "https://www.febeul.com/products/babydoll",
+        "h1": [
+          "babydoll"
+        ],
+        "scripts": [
+          "https://www.febeul.com/assets/index-9JQSvykf.js"
+        ]
+      }
+    },
+    {
+      "url": "https://www.febeul.com/product/6a4e61ab125e7922ac205bb9",
+      "final": "https://www.febeul.com/product/6a4e61ab125e7922ac205bb9",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "cache": "MISS",
+      "xRobots": null,
+      "canonical": "https://www.febeul.com/product/6a4e61ab125e7922ac205bb9",
+      "robots": "index,follow,max-image-preview:large",
+      "title": "Women Sexy Sheer Mesh Bodycon Mini Dress with Sleeves - Criss Cross Open Back Babydoll - Cowl Neck | FEBEUL",
+      "hasH1": true,
+      "bodyBytes": 64899,
+      "rendered": {
+        "title": "Women Sexy Sheer Mesh Bodycon Mini Dress with Sleeves - Criss Cross Open Back Babydoll - Cowl Neck | FEBEUL",
+        "canonical": "https://www.febeul.com/product/6a4e61ab125e7922ac205bb9",
+        "h1": [
+          "Women Sexy Sheer Mesh Bodycon Mini Dress with Sleeves - Criss Cross Open Back Babydoll - Cowl Neck"
+        ],
+        "scripts": [
+          "https://www.febeul.com/assets/index-9JQSvykf.js"
+        ]
+      }
+    },
+    {
+      "url": "https://www.febeul.com/product/6a4e65b7125e7922ac205cb8",
+      "final": "https://www.febeul.com/product/6a4e65b7125e7922ac205cb8",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "cache": "MISS",
+      "xRobots": null,
+      "canonical": "https://www.febeul.com/product/6a4e65b7125e7922ac205cb8",
+      "robots": "index,follow,max-image-preview:large",
+      "title": "Women sexy Front Closer Babydoll | FEBEUL",
+      "hasH1": true,
+      "bodyBytes": 65308,
+      "rendered": {
+        "title": "Women sexy Front Closer Babydoll | FEBEUL",
+        "canonical": "https://www.febeul.com/product/6a4e65b7125e7922ac205cb8",
+        "h1": [
+          "Women sexy Front Closer Babydoll"
+        ],
+        "scripts": [
+          "https://www.febeul.com/assets/index-9JQSvykf.js"
+        ]
+      }
+    },
+    {
+      "url": "https://www.febeul.com/auth",
+      "final": "https://www.febeul.com/auth",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "cache": "MISS",
+      "xRobots": "noindex, follow",
+      "canonical": "https://www.febeul.com/auth",
+      "robots": "noindex,follow",
+      "title": "Your account | FEBEUL",
+      "hasH1": false,
+      "bodyBytes": 1733
+    },
+    {
+      "url": "https://www.febeul.com/profile",
+      "final": "https://www.febeul.com/profile",
+      "status": 200,
+      "type": "text/html; charset=utf-8",
+      "cache": "MISS",
+      "xRobots": "noindex, follow",
+      "canonical": "https://www.febeul.com/profile",
+      "robots": "noindex,follow",
+      "title": "Your account | FEBEUL",
+      "hasH1": false,
+      "bodyBytes": 1739
+    }
+  ],
+  "crawlerHeaderProbes": [
+    {
+      "agent": "OAI-SearchBot",
+      "status": 200,
+      "challenge": null,
+      "htmlWithContent": true
+    },
+    {
+      "agent": "Googlebot",
+      "status": 200,
+      "challenge": null,
+      "htmlWithContent": true
+    },
+    {
+      "agent": "bingbot",
+      "status": 200,
+      "challenge": null,
+      "htmlWithContent": true
+    }
+  ],
+  "note": "User-Agent probes are public response checks, not verification of real crawler IP ranges or private CDN logs.",
+  "storefrontResourceFailures": [],
+  "submissionStatus": "Owner chose to submit the sitemap manually; no submission or account URL inspection was performed by the assistant."
+}
