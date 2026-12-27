@@ -25,7 +25,15 @@ async function fixture(page, content = DEFAULT_LUXE_PAGE_CONTENT) {
     if (url.pathname.startsWith('/api/')) {
       if (url.pathname === '/api/analytics/config') return route.fulfill({ json: { success: true, enabled: true, consentVersion: 'local-test' } });
       if (url.pathname === '/api/user/profile') return route.fulfill({ json: { success: true, user: { _id: 'local-shopper', name: 'Local shopper', isLuxeMember: state.member } } });
-      if (url.pathname === '/api/cms/luxePage') return route.fulfill({ json: { success: true, content: state.content } });
+      if (url.pathname === '/api/cms/luxePage') {
+        if (state.waitForContent) await state.waitForContent();
+        if (state.failContent) return route.fulfill({ status: 503, json: { success: false } });
+        return route.fulfill({ json: { success: true, content: state.content } });
+      }
+      if (url.pathname === '/api/cms/siteSettings') {
+        if (state.waitForSettings) await state.waitForSettings();
+        return route.fulfill({ json: { success: true, content: state.settings || null } });
+      }
       if (url.pathname === '/api/cms' && req.method() === 'POST') {
         const body = req.postDataJSON();
         state.saves.push(body);
@@ -39,6 +47,58 @@ async function fixture(page, content = DEFAULT_LUXE_PAGE_CONTENT) {
   });
   return state;
 }
+
+for (const firstResponse of ['content', 'settings']) {
+  test(`refresh waits for saved Luxe content and price when ${firstResponse} loads first`, async ({ page }) => {
+    const state = await fixture(page, {
+      ...DEFAULT_LUXE_PAGE_CONTENT, appearance: custom,
+      hero: { title: 'Your saved Luxe club', subtitle: 'The saved experience' },
+      features: [{ id: 'saved-benefit', img: '/bus.png', title: 'Saved benefit', desc: 'Your saved benefit description' }],
+    });
+    state.settings = { membershipPrice: 499, membershipPriceOriginal: 799 };
+    for (const refresh of [false, true]) {
+      let releaseContent, releaseSettings;
+      const contentReady = new Promise(resolve => { releaseContent = resolve; });
+      const settingsReady = new Promise(resolve => { releaseSettings = resolve; });
+      state.waitForContent = () => contentReady; state.waitForSettings = () => settingsReady;
+      try {
+        if (refresh) await page.reload(); else await page.goto(shop + '/luxe');
+        await expect(page.locator('header')).toBeVisible();
+        await expect(page.getByRole('status', { name: 'Loading FEBEUL', exact: true })).toBeVisible();
+        const luxe = page.getByRole('region', { name: 'Luxe page', exact: true });
+        await expect(luxe).toHaveCount(0);
+        await expect(page.getByRole('heading', { name: 'Luxe Membership', exact: true })).toHaveCount(0);
+        const response = page.waitForResponse(response => response.url().includes(`/api/cms/${firstResponse === 'content' ? 'luxePage' : 'siteSettings'}`));
+        (firstResponse === 'content' ? releaseContent : releaseSettings)();
+        await response;
+        // Allow a paint with only one request completed to catch partial/default renders.
+        await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+        await expect(luxe).toHaveCount(0);
+        await expect(page.getByRole('status', { name: 'Loading FEBEUL', exact: true })).toBeVisible();
+        releaseContent(); releaseSettings();
+        await expect(luxe.getByRole('heading', { name: 'Your saved Luxe club', exact: true })).toBeVisible();
+        await expect(luxe.getByText('₹499', { exact: true })).toBeVisible();
+        await expect(luxe.getByText('₹799', { exact: true })).toBeVisible();
+        await expect(luxe.getByText('₹129', { exact: true })).toHaveCount(0);
+        await expect(luxe.getByText('Saved benefit', { exact: true })).toBeVisible();
+        await expect(luxe).toHaveCSS('background-color', 'rgb(16, 32, 48)');
+        await expect(page.getByRole('status', { name: 'Loading FEBEUL', exact: true })).toHaveCount(0);
+      } finally { releaseContent(); releaseSettings(); }
+    }
+    expect(state.errors).toEqual([]);
+  });
+}
+
+test('a failed Luxe content request releases the loader and preserves the fetched price', async ({ page }) => {
+  const state = await fixture(page); state.failContent = true;
+  state.settings = { membershipPrice: 499, membershipPriceOriginal: 799 };
+  await page.goto(shop + '/luxe');
+  const luxe = page.getByRole('region', { name: 'Luxe page', exact: true });
+  await expect(luxe.getByRole('heading', { name: 'Luxe Membership', exact: true })).toBeVisible();
+  await expect(luxe.getByText('₹499', { exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading FEBEUL', exact: true })).toHaveCount(0);
+  expect(state.errors).toEqual([]);
+});
 
 test('admin previews and saves fonts and colours for desktop, mobile and active members', async ({ page }) => {
   const state = await fixture(page);

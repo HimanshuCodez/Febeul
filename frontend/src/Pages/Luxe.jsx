@@ -39,6 +39,7 @@ export default function FebeulLuxe() {
   const [membershipCoupons, setMembershipCoupons] = useState([]);
   const couponInput = useRef(null);
   const [pageContent, setPageContent] = useState({});
+  const [pageLoading, setPageLoading] = useState(true);
   const pageText = (section, key, fallback) => typeof pageContent[section]?.[key] === 'string' ? pageContent[section][key] : fallback;
   const features = Array.isArray(pageContent.features) ? pageContent.features : defaultFeatures;
   const appearance = resolveLuxeAppearance(pageContent.appearance);
@@ -46,13 +47,13 @@ export default function FebeulLuxe() {
   const fontUrl = luxeFontUrl(appearance);
 
   useEffect(() => {
-    if (!fontUrl) return;
+    if (pageLoading || !fontUrl) return;
     const link = document.createElement('link');
     link.rel = 'stylesheet';
     link.href = fontUrl;
     document.head.appendChild(link);
     return () => link.remove();
-  }, [fontUrl]);
+  }, [fontUrl, pageLoading]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -78,30 +79,29 @@ export default function FebeulLuxe() {
 
   useEffect(() => {
     const controller = new AbortController();
-    axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/luxePage`, { signal: controller.signal })
-      .then(({ data }) => {
-        if (data.success && data.content && typeof data.content === 'object' && !Array.isArray(data.content)) {
-          setPageContent(data.content);
-        }
-      })
-      .catch(error => {
-        if (!axios.isCancel(error)) console.error('Error fetching Luxe page content:', error);
-      });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const fetchSiteSettings = async () => {
-      try {
-        const response = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/siteSettings`);
-        if (response.data.success && response.data.content) {
-          setSiteSettings(current => ({ ...current, ...response.data.content }));
-        }
-      } catch (error) {
-        console.error("Error fetching site settings:", error);
+    const loadPage = async () => {
+      // Text, appearance and membership pricing must be ready for the first page render.
+      const [contentResult, settingsResult] = await Promise.allSettled([
+        axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/luxePage`, { signal: controller.signal, timeout: 15000 }),
+        axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/cms/siteSettings`, { signal: controller.signal, timeout: 15000 }),
+      ]);
+      if (controller.signal.aborted) return;
+      if (contentResult.status === 'fulfilled') {
+        const { data } = contentResult.value;
+        if (data.success && data.content && typeof data.content === 'object' && !Array.isArray(data.content)) setPageContent(data.content);
+      } else if (!axios.isCancel(contentResult.reason)) {
+        console.error('Error fetching Luxe page content:', contentResult.reason);
       }
+      if (settingsResult.status === 'fulfilled') {
+        const { data } = settingsResult.value;
+        if (data.success && data.content) setSiteSettings(current => ({ ...current, ...data.content }));
+      } else if (!axios.isCancel(settingsResult.reason)) {
+        console.error('Error fetching site settings:', settingsResult.reason);
+      }
+      setPageLoading(false);
     };
-    fetchSiteSettings();
+    void loadPage();
+    return () => controller.abort();
   }, []);
 
   const fetchLuxePriveProducts = useCallback(async () => {
@@ -294,6 +294,8 @@ export default function FebeulLuxe() {
       setIsProcessing(false);
     }
   };
+
+  if (pageLoading) return <Loader />;
 
   if (isAuthenticated && user?.isLuxeMember) {
     return (
