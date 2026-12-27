@@ -78,13 +78,13 @@ Command override is enabled, set that override to the same command.
 The matching `vercel-build` hook also generates the artifacts for Vercel's Node
 function builder, following its [generated-file build guidance](https://vercel.com/docs/functions/runtimes/node-js/advanced-node-configuration).
 
-The build produces normal hashed Vite assets, copies the generated HTML shell into
-`seo/template.html`, and bundles the Node renderer into `seo/compiled/storefront.mjs`.
+The build produces normal hashed Vite assets and embeds the generated HTML shell
+directly in the Node renderer at `seo/compiled/storefront.mjs`.
 Only the generated static root `index.html` is removed from the Vercel output so it
 cannot bypass the server rewrite. Assets, images, the notification service worker
-and the rest of `public/` are retained. The Vercel function includes the template;
-the generated server bundle is self-contained and needs no sibling source files.
-Generated template/bundle files are ignored by Git and rebuilt on deployment.
+and the rest of `public/` are retained. The generated server bundle is self-contained:
+it needs no HTML file, runtime working-directory assumptions or sibling source files.
+Generated bundle files are ignored by Git and rebuilt on deployment.
 
 The normal `npm run dev`, `npm run build` and `npm run preview` workflows stay available.
 To preview the server-rendered production site locally:
@@ -102,9 +102,8 @@ admin or customer APIs and uses the existing backend's public catalog.
 
 ```sh
 cd frontend
-node --test tests/seo.test.mjs
-node node_modules/vite/bin/vite.js build --outDir .security-build/seo-production --logLevel error
-node scripts/prepare-seo.mjs .security-build/seo-production
+npm run vercel-build
+node --test tests/seo.test.mjs tests/seo-deployment.test.mjs
 node node_modules/@playwright/test/cli.js test --config playwright.seo.config.mjs
 ```
 
@@ -113,6 +112,8 @@ parity, privacy, missing products, query filters, aliases, XML, HTML/JSON escapi
 catalog outages/cache behavior, preview indexing and honest budget claims. Browser
 checks use the actual production renderer and cover initial HTML without JavaScript,
 interactive navigation, price filtering, measurement conversion and mobile layouts.
+Deployment regression checks copy only the compiled function into an empty temporary
+directory and verify it can still serve the built HTML without reading a template file.
 Checkout and sign-in/signup checks verify the existing workflows separately.
 
 ## Owner actions requiring account access or verified business information

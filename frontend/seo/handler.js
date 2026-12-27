@@ -1,5 +1,4 @@
-import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+/* global process */
 import { needsSeoCatalog, publicCatalog, resolveSeoPage, sitemapUrls, STOREFRONT_ORIGIN } from '../../shared/storefrontSeo.js';
 import { renderDocument, renderSitemap, robotsText } from './render.js';
 
@@ -24,7 +23,8 @@ export function createCatalogLoader({ fetcher = fetch, backend = process.env.VIT
     };
 }
 
-export function createSeoHandler({ loadCatalog = createCatalogLoader(), loadTemplate = () => readFile(join(process.cwd(), 'seo', 'template.html'), 'utf8'), preview = process.env.VERCEL_ENV === 'preview' } = {}) {
+export function createSeoHandler({ loadCatalog = createCatalogLoader(), loadTemplate, preview = process.env.VERCEL_ENV === 'preview' } = {}) {
+    if (typeof loadTemplate !== 'function') throw new TypeError('The storefront HTML template must be provided at build time.');
     return async (req, res) => {
         if (!['GET', 'HEAD'].includes(req.method)) { res.setHeader('Allow', 'GET, HEAD'); res.statusCode = 405; return res.end(); }
         const incoming = new URL(req.url, STOREFRONT_ORIGIN);
