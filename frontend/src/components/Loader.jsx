@@ -80,6 +80,8 @@ export default function FebeulLoader() {
 
       {/* root */}
       <div
+        role="status"
+        aria-label="Loading FEBEUL"
         className="fixed inset-0 flex flex-col items-center justify-center z-[9999] overflow-hidden"
         style={{ 
           background: "rgba(253, 245, 245, 0.95)", // Semi-transparent background

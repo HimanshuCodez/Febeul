@@ -1,5 +1,5 @@
 // App.jsx
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -56,7 +56,6 @@ import { storefrontThemeStyle } from '../../shared/storefrontTheme.js';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 import { SeoCatalogProvider } from './seo/catalog';
 import SeoManager from './seo/SeoManager';
-import SeoLoadingPreview from './seo/SeoLoadingPreview';
 import SatinCollection from './Pages/SatinCollection';
 import ShoppingGuide from './Pages/ShoppingGuide';
 
@@ -172,7 +171,7 @@ const AppContent = () => {
 
   // Show loader while fetching maintenance settings OR waiting for auth profile
   if (isLoading || isAuthLoading) {
-    return <SeoLoadingPreview fallback={<FebeulLoader />} />;
+    return <FebeulLoader />;
   }
 
   // If maintenance mode is on and user is NOT an admin/staff, show maintenance page
@@ -256,6 +255,9 @@ const AppContent = () => {
 };
 
 const App = () => {
+  useLayoutEffect(() => {
+    window.dispatchEvent(new Event('febeul:mounted'));
+  }, []);
   return (
     <Router>
       <SeoCatalogProvider>

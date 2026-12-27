@@ -4,13 +4,14 @@ import { readFile } from 'node:fs/promises';
 const origin = 'http://127.0.0.1:5177';
 const products = JSON.parse(await readFile(new URL('../fixtures/seo-catalog.json', import.meta.url), 'utf8')).filter(product => product.isActive !== false && !product.isLuxePrive);
 const id = products[0]._id;
-async function fixture(page) {
+async function fixture(page, { waitForSettings } = {}) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
     if (url.pathname.startsWith('/api/')) {
+      if (url.pathname === '/api/cms/settings' && waitForSettings) await waitForSettings();
       if (url.pathname === '/api/product/list' || url.pathname === '/api/product/bestsellers') return route.fulfill({ json: { success: true, products: products.filter(product => !url.searchParams.get('category') || product.category.toLowerCase() === url.searchParams.get('category').toLowerCase()) } });
       if (url.pathname === '/api/product/single') return route.fulfill({ json: { success: true, product: products.find(product => product._id === request.postDataJSON().productId) } });
       if (url.pathname === '/api/cms/luxePopup') return route.fulfill({ json: { success: true, content: { enabled: false } } });
@@ -21,6 +22,55 @@ async function fixture(page) {
   });
   return errors;
 }
+
+for (const width of [390, 1440]) {
+  test(`refresh shows the branded loader before JavaScript and while settings load at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 1000 });
+    let settingsReady, bundleReady;
+    const errors = await fixture(page, { waitForSettings: () => settingsReady });
+    await page.route(/\/assets\/index-[^/]+\.js$/, async route => { await bundleReady; await route.continue(); });
+    for (const refresh of [false, true]) {
+      let releaseBundle, releaseSettings;
+      bundleReady = new Promise(resolve => { releaseBundle = resolve; });
+      settingsReady = new Promise(resolve => { releaseSettings = resolve; });
+      if (refresh) await page.reload({ waitUntil: 'commit' });
+      else await page.goto(origin, { waitUntil: 'commit' });
+      try {
+        await expect(page.locator('#storefront-boot-loader')).toBeVisible();
+        // The useful public document is still delivered, but never flashes while the app starts.
+        await expect(page.locator('.seo-document')).toHaveCount(1);
+        await expect(page.locator('.seo-document')).toBeHidden();
+        await expect(page.locator('head meta[name="google-site-verification"]')).toHaveAttribute('content', 'FC_OB8MgdVZgVziOfxmRaavRcQ3y1LZeGgmmy5iJHhM');
+        releaseBundle();
+        await expect(page.locator('#storefront-boot-loader')).toHaveCount(0);
+        await expect(page.getByRole('status', { name: 'Loading FEBEUL', exact: true })).toBeVisible();
+        await expect(page.locator('.seo-document')).toHaveCount(0);
+        await expect(page.locator('header[data-active-theme]')).toHaveCount(0);
+        releaseSettings();
+        await expect(page.locator('header[data-active-theme]')).toBeVisible();
+        await expect(page.getByRole('status', { name: 'Loading FEBEUL', exact: true })).toHaveCount(0);
+        await expect(page.locator('html')).not.toHaveClass(/storefront-booting/);
+      } finally { releaseBundle(); releaseSettings(); }
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
+test('public content stays readable without JavaScript and when the application bundle fails', async ({ browser, page }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const noScript = await context.newPage(); await fixture(noScript);
+    await noScript.goto(origin + `/product/${id}`);
+    await expect(noScript.locator('.seo-document')).toBeVisible();
+    await expect(noScript.getByRole('heading', { level: 1, name: products[0].name })).toBeVisible();
+    await expect(noScript.locator('#storefront-boot-loader')).toBeHidden();
+  } finally { await context.close(); }
+  await fixture(page);
+  await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
+  await page.goto(origin);
+  await expect(page.locator('.seo-document')).toBeVisible();
+  await expect(page.locator('#storefront-boot-loader')).toHaveCount(0);
+});
 
 test('production HTML exposes canonical content, XML sitemap and real status codes without JavaScript', async ({ request }) => {
   for (const path of ['/', '/products/babydoll', `/product/${id}`, `/product/${products[1]._id}`, '/guides/nightwear-size-guide']) {

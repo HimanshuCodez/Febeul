@@ -43,8 +43,10 @@ or authenticated URL inspection was performed. See the saved
   data before JavaScript runs. The same response is served to people and crawlers;
   there is no crawler-user-agent switch.
 - Existing React shopping, account and payment flows take over after loading.
-  Metadata also updates after client-side navigation and browser Back. A readable
-  public preview remains available while app settings are loading.
+  Metadata also updates after client-side navigation and browser Back. A branded
+  loader appears before the application starts and while app settings are loading,
+  without flashing the text-only public document. The same public HTML is sent to
+  all visitors; it remains readable without JavaScript or if the bundle fails.
 - Product offers use saved catalog prices in INR and per-size stock. No review
   ratings, delivery guarantees, return promises or product measurements are invented.
 - `robots.txt` is a real text file allowing public search crawling and assets.

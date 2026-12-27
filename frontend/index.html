@@ -9,6 +9,19 @@
     <link rel="apple-touch-icon" href="/removebgLogo.png" />
     <meta name="theme-color" content="#f9aeaf" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
+    <style>
+      #storefront-boot-loader { display: none; }
+      html.storefront-booting #root > .seo-document { display: none; }
+      html.storefront-booting #storefront-boot-loader {
+        position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
+        align-items: center; justify-content: center; gap: 24px; background: #fdf5f5;
+      }
+      #storefront-boot-loader strong { font: 700 clamp(48px, 12vw, 92px) Georgia, serif; letter-spacing: .08em; color: #e07f82; }
+      #storefront-boot-loader span { width: 32px; height: 32px; border: 2px solid #f9aeaf55; border-top-color: #e07f82; border-radius: 50%; animation: storefront-boot-spin 1s linear infinite; }
+      @keyframes storefront-boot-spin { to { transform: rotate(360deg); } }
+      @media (prefers-reduced-motion: reduce) { #storefront-boot-loader span { animation: none; } }
+    </style>
+    <script src="/storefront-boot.js"></script>
     <!--seo-head-start-->
     <title data-seo>FEBEUL | Nightwear &amp; Lingerie in India</title>
     <meta data-seo name="description" content="Explore FEBEUL nightwear, babydolls, satin styles and lingerie. Compare current INR prices, available sizes and product details.">
@@ -18,6 +31,7 @@
     <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   </head>
   <body>
+    <div id="storefront-boot-loader" role="status" aria-label="Loading FEBEUL"><strong aria-hidden="true">FEBEUL</strong><span aria-hidden="true"></span></div>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
