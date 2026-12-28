@@ -1,11 +1,20 @@
 // Run before the body is parsed so the public HTML does not flash before React.
 // Without JavaScript the normal, readable public document remains visible.
 (() => {
-  for (const link of document.querySelectorAll('link[data-storefront-style]')) {
+  const styles = [...document.querySelectorAll('link[data-storefront-style]')];
+  const retireCriticalCss = () => {
+    if (styles.length && styles.every(link => link.rel === 'stylesheet' && link.sheet)) {
+      document.querySelectorAll('style[data-storefront-critical]').forEach(style => style.remove());
+    }
+  };
+  for (const link of styles) {
     const apply = () => {
-      if (link.rel !== 'preload') return;
-      link.rel = 'stylesheet';
-      link.removeAttribute('as');
+      if (link.rel === 'preload') {
+        link.rel = 'stylesheet';
+        link.removeAttribute('as');
+      }
+      // The temporary subset must not override responsive rules in the full CSS.
+      retireCriticalCss();
     };
     link.addEventListener('load', apply);
     if (performance.getEntriesByName(link.href).some(resource => resource.responseEnd > 0)) apply();

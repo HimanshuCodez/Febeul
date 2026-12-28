@@ -10,15 +10,20 @@ const removeAffiliateTracking = installAffiliateTracking(axios, window, import.m
 if (import.meta.hot) import.meta.hot.dispose(removeAffiliateTracking);
 const loadMotionFeatures = () => import('./utils/motionFeatures.js').then(module => module.default);
 
-const mount = () => createRoot(document.getElementById('root')).render(
+const styles = [...document.querySelectorAll('link[data-storefront-style]')];
+const mount = () => {
+  if (styles.length && styles.every(link => link.sheet)) {
+    document.querySelectorAll('style[data-storefront-critical]').forEach(style => style.remove());
+  }
+  createRoot(document.getElementById('root')).render(
   <StrictMode>
     <LazyMotion features={loadMotionFeatures}>
       <App />
     </LazyMotion>
   </StrictMode>,
-)
+  );
+};
 
-const styles = [...document.querySelectorAll('link[data-storefront-style]')];
 if (!styles.length) mount();
 else Promise.all(styles.map(link => new Promise(resolve => {
   if (link.sheet) return resolve();

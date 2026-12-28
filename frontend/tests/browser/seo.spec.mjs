@@ -6,17 +6,50 @@ const origin = 'http://127.0.0.1:5177';
 const products = JSON.parse(await readFile(new URL('../fixtures/seo-catalog.json', import.meta.url), 'utf8')).filter(product => product.isActive !== false && !product.isLuxePrive);
 const id = products[0]._id;
 const startupHero = { slides: [{ desktop: '/startup-desktop.svg', mobile: '/startup-mobile.svg', alt: 'Current featured collection', link: '/products' }], intervalSeconds: 8 };
-async function startupHtml() {
-  const handler = createSeoHandler({ loadCatalog: async () => products, loadBootstrap: async () => ({ settings: { maintenanceMode: false }, typographySettings: {}, themeSettings: { activeTheme: 'none' }, hero_carousel: startupHero }) });
+async function startupHtml(theme = 'none') {
+  const handler = createSeoHandler({ loadCatalog: async () => products, loadBootstrap: async () => ({ settings: { maintenanceMode: false }, typographySettings: {}, themeSettings: { activeTheme: theme }, hero_carousel: startupHero }) });
   const response = { setHeader() {}, end(body) { this.body = body; } };
   await handler({ method: 'GET', url: '/' }, response);
   return response.body;
 }
-async function serveStartup(page) {
-  const html = await startupHtml();
+async function serveStartup(page, theme = 'none') {
+  const html = await startupHtml(theme);
   await page.route(origin + '/', route => route.fulfill({ contentType: 'text/html', body: html }));
   await page.route('**/startup-*.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="${route.request().url().includes('mobile') ? 2276 : 720}"><rect width="100%" height="100%" fill="#f5d4dc"/></svg>` }));
   await page.route('**/api/cms/hero_carousel', route => route.fulfill({ json: { success: true, content: startupHero } }));
+}
+
+for (const theme of ['none', 'new-year']) {
+  test(`production header keeps messages, search and category navigation visible in the ${theme} theme`, async ({ page }) => {
+    await page.setViewportSize({ width: 1906, height: 900 });
+    const errors = await fixture(page);
+    await serveStartup(page, theme);
+    await page.route('**/api/cms/swiping_messages', route => route.fulfill({ json: { success: true, content: ['Free shipping on orders over Rs 499', 'New collections daily'] } }));
+    await page.goto(origin);
+    const header = page.locator('header[data-active-theme]');
+    const message = header.locator('.christmas-topbar [aria-hidden="false"]');
+    const search = header.getByRole('textbox', { name: 'Search products', exact: true });
+    const categoryLinks = header.locator('.christmas-category-links');
+    await expect(header).toBeVisible();
+    await expect(message).toBeVisible();
+    await expect(search).toBeVisible();
+    await expect(categoryLinks.getByRole('link', { name: 'BABYDOLL', exact: true })).toBeVisible();
+    await expect(categoryLinks.getByRole('link', { name: 'NEW & NOW', exact: true })).toBeVisible();
+    await expect(page.locator('style[data-storefront-critical]')).toHaveCount(0);
+    await header.screenshot({ path: test.info().outputPath(`header-${theme}-desktop.png`) });
+    const originalMessage = await message.textContent();
+    await expect.poll(() => message.textContent(), { timeout: 5000 }).not.toBe(originalMessage);
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(header.getByRole('button', { name: 'Open menu', exact: true })).toBeVisible();
+    await expect(header.locator('.christmas-desktop-search')).toBeHidden();
+    await expect(page.locator('.mobile-only [aria-hidden="false"]')).toBeVisible();
+    await header.screenshot({ path: test.info().outputPath(`header-${theme}-mobile.png`) });
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(search).toBeVisible();
+    await expect(message).toBeVisible();
+    await expect(categoryLinks.getByRole('link', { name: 'BABYDOLL', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
 }
 async function fixture(page, { waitForSettings } = {}) {
   const errors = [];
