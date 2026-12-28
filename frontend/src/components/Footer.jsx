@@ -4,6 +4,7 @@ import { FaWhatsapp } from "react-icons/fa";
 import axios from "axios";
 import SocialLinks from "./SocialLinks";
 import { analytics } from '../analytics/runtime';
+import BrandLogo from './BrandLogo';
 
 const Footer = () => {
   const [customPolicies, setCustomPolicies] = useState([]);
@@ -35,9 +36,9 @@ const Footer = () => {
           
           {/* Brand + Contact Info */}
           <div className="lg:col-span-1 space-y-6 text-center lg:text-left">
-            <img loading="lazy" decoding="async"
-              src="/removebgLogo.png"   /* <-- replace with: /logo.png or actual path */
+            <BrandLogo loading="lazy" decoding="async"
               alt="Febeul Logo"
+              width={257} height={102}
               className="w-44 mx-auto sm:mx-0"
             />
 
@@ -68,6 +69,7 @@ const Footer = () => {
               <img loading="lazy" decoding="async"
                 src="/payment_methods.png"
                 alt="Secure payments: UPI, Cards, Net Banking, Cash on Delivery"
+                width={1800} height={440}
                 className="w-full max-w-xs object-contain"
               />
             </div>

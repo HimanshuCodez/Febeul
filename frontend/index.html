@@ -2,7 +2,7 @@
 <html lang="en" class="storefront-booting">
   <head>
     <meta charset="UTF-8" />
-   <link rel="icon" type="image/svg+xml" href="/logo.jpg" />
+    <link rel="icon" type="image/svg+xml" href="/notification-icon.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="google-site-verification" content="FC_OB8MgdVZgVziOfxmRaavRcQ3y1LZeGgmmy5iJHhM" />
     <link rel="manifest" href="/manifest.webmanifest" />
@@ -11,6 +11,9 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <style>
       #storefront-boot-loader { display: none; }
+      .storefront-initial-home { display: none; }
+      html.storefront-booting #root > .storefront-initial-home { display: block; }
+      html.storefront-home-booting.storefront-booting #storefront-boot-loader { display: none; }
       html.storefront-booting #root > .seo-document { display: none; }
       html.storefront-booting #storefront-boot-loader {
         position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column;
@@ -20,11 +23,15 @@
       #storefront-boot-loader span { width: 32px; height: 32px; border: 2px solid #f9aeaf55; border-top-color: #e07f82; border-radius: 50%; animation: storefront-boot-spin 1s linear infinite; }
       @keyframes storefront-boot-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { #storefront-boot-loader span { animation: none; } }
+      .storefront-initial-hero { display: block; width: 100%; height: auto; aspect-ratio: auto 16 / 9; }
+      @media (max-width: 767px) { .storefront-initial-hero { aspect-ratio: auto 9 / 16; } }
     </style>
-    <noscript><style>html.storefront-booting #root > .seo-document { display: block; } html.storefront-booting #storefront-boot-loader { display: none; }</style></noscript>
+    <noscript><style>html.storefront-booting #root > .seo-document { display: block; } html.storefront-booting #root > .storefront-initial-home, html.storefront-booting #storefront-boot-loader { display: none; }</style></noscript>
     <script src="/storefront-boot.js" defer></script>
     <link rel="preconnect" href="https://ik.imagekit.io" />
     <link rel="preconnect" href="https://febeul-gmqe.onrender.com" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <!--seo-head-start-->
     <title data-seo>FEBEUL | Nightwear &amp; Lingerie in India</title>
     <meta data-seo name="description" content="Explore FEBEUL nightwear, babydolls, satin styles and lingerie. Compare current INR prices, available sizes and product details.">

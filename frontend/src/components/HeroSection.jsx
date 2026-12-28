@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import { DEFAULT_HERO_INTERVAL_SECONDS, normalizeHeroCarousel } from "../../../shared/heroCarousel.js";
 import ResponsiveImage from './ResponsiveImage';
 import { bootstrapContent } from '../utils/storefrontBootstrap';
+import { heroImageProps } from '../../../shared/responsiveImages.js';
 
 const FALLBACK_IMAGE = "/purple.jpg";
 const FALLBACK_SLIDES = [{ desktop: FALLBACK_IMAGE, mobile: FALLBACK_IMAGE, link: "" }];
@@ -69,14 +70,17 @@ const Hero = () => {
     return sources.find(source => typeof source === "string" && source.trim() && !failedSources[source]) || FALLBACK_IMAGE;
   };
 
-  const rememberAspectRatio = (source, image) => {
+  const rememberAspectRatio = useCallback((source, image) => {
     if (!image.naturalWidth || !image.naturalHeight) return;
     const ratio = image.naturalWidth / image.naturalHeight;
     setAspectRatios(previous => previous[source] === ratio ? previous : { ...previous, [source]: ratio });
-  };
+  }, []);
+  const markSourceFailed = useCallback(source => {
+    if (source !== FALLBACK_IMAGE) setFailedSources(previous => ({ ...previous, [source]: true }));
+  }, []);
 
   if (loading) {
-    return <div className="w-full aspect-[3/4] md:aspect-video bg-gray-100 animate-pulse" aria-label="Loading featured collections" />;
+    return <div className="w-full aspect-[9/16] md:aspect-video bg-gray-100 animate-pulse" aria-label="Loading featured collections" />;
   }
 
   const activeSource = getSource(slides[currentSlide]);
@@ -86,7 +90,7 @@ const Hero = () => {
       aria-label="Featured collections"
       aria-roledescription="carousel"
       className="relative w-full overflow-hidden bg-gray-100"
-      style={{ aspectRatio: aspectRatios[activeSource] || (isMobile ? "3 / 4" : "16 / 9") }}
+      style={{ aspectRatio: aspectRatios[activeSource] || (isMobile ? "9 / 16" : "16 / 9") }}
     >
       <div
         className="absolute inset-0 flex w-full items-start transition-transform duration-500 ease-in-out motion-reduce:transition-none"
@@ -94,7 +98,10 @@ const Hero = () => {
       >
         {slides.map((slide, index) => {
           const source = getSource(slide);
+          const avif = heroImageProps(source, { mobile: isMobile, format: 'avif' });
           const media = (
+            <picture className="block w-full">
+            {avif.srcSet && <source type="image/avif" srcSet={avif.srcSet} sizes="100vw" />}
             <ResponsiveImage
               src={source}
               alt={slide.alt || `Featured nightwear collection ${index + 1}`}
@@ -102,15 +109,14 @@ const Hero = () => {
               widths={isMobile ? [360, 480, 640, 750, 960] : [640, 960, 1280, 1600, 1920]}
               sizes="100vw"
               width={1280}
-              height={Math.round(1280 / (aspectRatios[source] || (isMobile ? 0.75 : 16 / 9)))}
+              height={Math.round(1280 / (aspectRatios[source] || (isMobile ? 9 / 16 : 16 / 9)))}
               loading={index === 0 || index === currentSlide ? 'eager' : 'lazy'}
               fetchPriority={index === 0 ? 'high' : 'low'}
               className="block w-full h-auto"
               onLoad={event => rememberAspectRatio(source, event.currentTarget)}
-              onError={() => {
-                if (source !== FALLBACK_IMAGE) setFailedSources(previous => ({ ...previous, [source]: true }));
-              }}
+              onError={() => markSourceFailed(source)}
             />
+            </picture>
           );
           return (
             <div key={index} className="w-full flex-shrink-0" aria-hidden={index !== currentSlide}>

@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { AnimatePresence, motion as Motion } from 'framer-motion';
+import { AnimatePresence, m as Motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, Gift, LoaderCircle, LockKeyhole, Pause, Play, Sparkle, Sparkles, Ticket, X } from 'lucide-react';
 import axios from 'axios';
 import useAuthStore from '../store/authStore';

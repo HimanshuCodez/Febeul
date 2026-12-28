@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation } from 'react-router-dom';
-import { motion as Motion, useReducedMotion } from 'framer-motion';
 import { Cookie } from 'lucide-react';
 import { analytics } from './runtime.js';
 import './AnalyticsConsent.css';
@@ -10,7 +9,6 @@ export default function AnalyticsConsent() {
   const state = useSyncExternalStore(analytics.subscribe, analytics.getSnapshot);
   const [optional, setOptional] = useState(false);
   const dialog = useRef(null);
-  const reduceMotion = useReducedMotion();
   const showBanner = state.ready && state.enabled && !state.consent && !state.managing;
   useEffect(() => { void analytics.initialize(); }, []);
   useEffect(() => {
@@ -29,14 +27,11 @@ export default function AnalyticsConsent() {
 
   const button = 'rounded-lg border border-[#ce6d77] px-4 py-2.5 text-sm font-semibold focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#ce6d77]';
   return <>
-      {showBanner && <Motion.section
+      {showBanner && <section
         key="cookie-consent"
         aria-label="Cookie consent"
         aria-describedby="cookie-consent-description"
         className="cookie-consent-bar"
-        initial={{ y: reduceMotion ? 0 : '100%', opacity: reduceMotion ? 1 : 0 }}
-        animate={{ y: 0, opacity: 1 }}
-        transition={{ duration: reduceMotion ? 0 : 0.4, ease: [0.22, 1, 0.36, 1] }}
       >
         <div className="cookie-consent-inner">
           <div className="cookie-consent-copy">
@@ -55,7 +50,7 @@ export default function AnalyticsConsent() {
             <button type="button" className="cookie-consent-button cookie-consent-manage" onClick={analytics.openSettings}>Manage preferences</button>
           </div>
         </div>
-      </Motion.section>}
+      </section>}
     <dialog ref={dialog} onCancel={analytics.closeSettings} onClick={event => { if (event.target === dialog.current) analytics.closeSettings(); }} className="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-2xl bg-white p-6 text-gray-800 shadow-2xl backdrop:bg-black/40" aria-labelledby="cookie-settings-title">
       <div className="flex items-center justify-between gap-4"><h2 id="cookie-settings-title" className="text-xl font-bold">Cookie settings</h2><button onClick={analytics.closeSettings} aria-label="Close cookie settings" className="rounded-lg px-3 py-2">✕</button></div>
       <p className="mt-4 text-sm">You can shop with optional analytics switched off. Change your choice here at any time.</p>

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m as Motion, AnimatePresence } from "framer-motion";
 import { 
   MessageCircle, 
   X, 
@@ -20,7 +20,7 @@ const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
 const Chatbot = () => {
   const navigate = useNavigate();
-  const { token, isAuthenticated, user } = useAuthStore();
+  const { token, isAuthenticated } = useAuthStore();
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState("");
   const [messages, setMessages] = useState([
@@ -242,7 +242,7 @@ const Chatbot = () => {
       {/* Background Blur */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div
+          <Motion.div
             className="fixed inset-0 bg-black/35 backdrop-blur-sm z-[99]"
             onClick={() => setIsOpen(false)}
             initial={{ opacity: 0 }}
@@ -255,7 +255,7 @@ const Chatbot = () => {
     <div className="fixed bottom-6 right-6 z-[100] font-sans">
       {/* Floating Chat Button */}
       {!isOpen && (
-        <motion.button
+        <Motion.button
           aria-label="Open support chat"
           onClick={() => setIsOpen(true)}
           whileHover={{ scale: 1.08 }}
@@ -268,13 +268,13 @@ const Chatbot = () => {
           </span>
           <MessageCircle className="w-5 h-5 shrink-0" />
          
-        </motion.button>
+        </Motion.button>
       )}
 
       {/* Chat Window */}
       <AnimatePresence>
         {isOpen && (
-          <motion.div
+          <Motion.div
             initial={{ opacity: 0, y: 50, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 50, scale: 0.95 }}
@@ -327,7 +327,7 @@ const Chatbot = () => {
                     {msg.type === "text_with_action" && (
                       <div className="bg-white text-slate-700 border border-slate-100 px-4 py-3.5 rounded-2xl rounded-bl-none shadow-sm space-y-3 font-medium text-sm leading-relaxed">
                         <p>{msg.text}</p>
-                        <motion.button
+                        <Motion.button
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                           onClick={() => {
@@ -337,7 +337,7 @@ const Chatbot = () => {
                           className="w-full flex items-center justify-center gap-1.5 py-2 px-4 bg-[#e8767a] hover:bg-[#d5666a] text-white rounded-xl text-xs font-black uppercase tracking-wider shadow-sm transition-all"
                         >
                           {msg.action.label} <ArrowRight className="w-3 h-3" />
-                        </motion.button>
+                        </Motion.button>
                       </div>
                     )}
 
@@ -424,7 +424,7 @@ const Chatbot = () => {
                 <Send className="w-4 h-4" />
               </button>
             </div>
-          </motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
     </div>

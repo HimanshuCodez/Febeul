@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef, useId, useSyncExternalStore } from "react";
-import { motion as Motion, AnimatePresence, useReducedMotion } from "framer-motion";
+import { m as Motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { 
   Gem, 
   X, 

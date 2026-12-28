@@ -40,7 +40,7 @@
   padding: 0 18px;
   min-height: 48px;
 }
-.seasonal-header .christmas-logo-link > img { filter: var(--seasonal-logo-filter, brightness(0) invert(1)); }
+.seasonal-header .christmas-logo-link img { filter: var(--seasonal-logo-filter, brightness(0) invert(1)); }
 .christmas-hat { position: absolute; width: 42px; height: 37px; right: 7px; top: -21px; transform: rotate(14deg); filter: drop-shadow(0 2px 2px #061b2452); pointer-events: none; }
 .seasonal-header .christmas-navigation { background: var(--seasonal-nav, #102f27); border-bottom: 1px solid #e2c9984d; }
 .seasonal-header .christmas-category-links > :not([hidden]) ~ :not([hidden]) { margin-left: 0; margin-right: 0; }
@@ -64,7 +64,7 @@
   .seasonal-header .christmas-mainbar { padding-top: 27px; }
   .seasonal-header .christmas-main-row { padding-top: 8px; padding-bottom: 12px; padding-left: 10px; padding-right: 12px; }
   .seasonal-header .christmas-logo-link { padding-left: 8px; padding-right: 8px; }
-  .seasonal-header .christmas-logo-link > img { max-width: 110px; height: auto; max-height: 44px; }
+  .seasonal-header .christmas-logo-link img { width: 110px; max-width: 110px; height: auto; max-height: 44px; }
   .christmas-hat { width: 33px; height: 29px; right: -1px; top: -14px; }
   .christmas-lights { height: 43px; }
 }
@@ -74,7 +74,7 @@
 }
 @media (max-width: 360px) {
   .seasonal-header .christmas-logo-link { padding-left: 6px; padding-right: 6px; }
-  .seasonal-header .christmas-logo-link > img { max-width: 96px; }
+  .seasonal-header .christmas-logo-link img { width: 96px; max-width: 96px; }
   .seasonal-header .christmas-tools { gap: 8px; }
   .seasonal-header .christmas-mobile-actions > button { padding: 7px; }
 }

@@ -6,9 +6,9 @@ const BackToTop = () => {
 
   useEffect(() => {
     const updateVisibility = () => setVisible(window.scrollY > 400);
-    updateVisibility();
+    const frame = requestAnimationFrame(updateVisibility);
     window.addEventListener("scroll", updateVisibility, { passive: true });
-    return () => window.removeEventListener("scroll", updateVisibility);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener("scroll", updateVisibility); };
   }, []);
 
   const scrollToTop = () => {

@@ -41,10 +41,62 @@ test('the configured hero renders before background settings complete, with resp
     expect(state.requests.filter(url => /hero-2|mobile-2/.test(url))).toEqual([]);
     expect(state.requests.filter(url => /checkout\.razorpay|accounts\.google\.com/.test(url))).toEqual([]);
     expect(state.requests.filter(url => /qramazon|clip\.mp4/.test(url))).toEqual([]);
+    expect(state.requests.filter(url => /\/SearchBar\.jsx|\/api\/cms\/(promo_banner|pose_section|style_categories)$/.test(url))).toEqual([]);
     await expect(page.locator('a button')).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'Sign in or create an account' })).toBeVisible();
     await expect(page.getByRole('link', { name: 'Shopping bag', exact: true })).toBeVisible();
   } finally { release(); }
+  expect(state.errors).toEqual([]);
+});
+
+test('mobile search loads when opened and desktop search appears after resizing', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const state = await fixture(page);
+  await page.goto(origin);
+  await expect(page.getByRole('button', { name: 'Open search', exact: true })).toBeVisible();
+  expect(state.requests.some(url => url.includes('/SearchBar.jsx'))).toBe(false);
+  await page.getByRole('button', { name: 'Open search', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
+  await page.getByRole('button', { name: 'Close search', exact: true }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(page.getByRole('textbox', { name: 'Search products' })).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
+
+test('the smaller brand image falls back to the existing PNG when unavailable', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const state = await fixture(page);
+  await page.route('**/brand-logo.webp', route => route.abort());
+  await page.goto(origin);
+  const logo = page.getByRole('img', { name: 'Febeul', exact: true });
+  await expect(logo).toHaveAttribute('src', '/removebgLogo.png');
+  await expect.poll(() => logo.evaluate(image => image.naturalWidth)).toBe(257);
+  expect(state.errors).toEqual([]);
+});
+
+test('mobile menu bestsellers load on opening the menu and stay available when reopened', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const state = await fixture(page); await page.goto(origin);
+  const requests = () => state.requests.filter(url => url.endsWith('/api/product/bestsellers')).length;
+  await expect(page.getByRole('button', { name: 'Open menu', exact: true })).toBeVisible();
+  expect(requests()).toBe(0);
+  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  await expect(page.getByRole('img', { name: product.name, exact: true })).toBeVisible();
+  const loadedRequests = requests();
+  await page.getByRole('button', { name: 'Close menu', exact: true }).click();
+  await page.getByRole('button', { name: 'Open menu', exact: true }).click();
+  await expect(page.getByRole('img', { name: product.name, exact: true })).toBeVisible();
+  expect(requests()).toBe(loadedRequests);
+  expect(state.errors).toEqual([]);
+});
+
+test('the deferred footer loads on keyboard focus and keeps cookie settings available', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const state = await fixture(page); await page.goto(origin);
+  await page.getByRole('region', { name: 'Footer', exact: true }).focus();
+  await expect(page.getByRole('contentinfo')).toBeVisible();
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Cookie settings', exact: true })).toBeVisible();
   expect(state.errors).toEqual([]);
 });
 
@@ -84,7 +136,9 @@ test('deferred homepage sections retain their position after Cart, Back and refr
   const section = page.getByRole('region', { name: 'Trending products', exact: true });
   await section.scrollIntoViewIfNeeded();
   await expect(section.getByRole('button', { name: 'Add Accessible satin set to wishlist', exact: true }).first()).toBeVisible();
+  const beforeWheel = await page.evaluate(() => window.scrollY);
   await page.mouse.wheel(0, 100);
+  await expect.poll(() => page.evaluate(before => window.scrollY - before, beforeWheel)).toBeGreaterThanOrEqual(99);
   await page.evaluate(() => Promise.all([...document.images].filter(image => image.loading !== 'lazy').map(image => image.decode().catch(() => {}))));
   const position = await page.evaluate(() => window.scrollY);
   await page.getByRole('link', { name: 'Shopping bag', exact: true }).click();

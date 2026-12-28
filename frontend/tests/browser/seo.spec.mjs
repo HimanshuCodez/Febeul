@@ -1,9 +1,23 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
+import { createSeoHandler } from '../../seo/compiled/storefront.mjs';
 
 const origin = 'http://127.0.0.1:5177';
 const products = JSON.parse(await readFile(new URL('../fixtures/seo-catalog.json', import.meta.url), 'utf8')).filter(product => product.isActive !== false && !product.isLuxePrive);
 const id = products[0]._id;
+const startupHero = { slides: [{ desktop: '/startup-desktop.svg', mobile: '/startup-mobile.svg', alt: 'Current featured collection', link: '/products' }], intervalSeconds: 8 };
+async function startupHtml() {
+  const handler = createSeoHandler({ loadCatalog: async () => products, loadBootstrap: async () => ({ settings: { maintenanceMode: false }, typographySettings: {}, themeSettings: { activeTheme: 'none' }, hero_carousel: startupHero }) });
+  const response = { setHeader() {}, end(body) { this.body = body; } };
+  await handler({ method: 'GET', url: '/' }, response);
+  return response.body;
+}
+async function serveStartup(page) {
+  const html = await startupHtml();
+  await page.route(origin + '/', route => route.fulfill({ contentType: 'text/html', body: html }));
+  await page.route('**/startup-*.svg', route => route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="${route.request().url().includes('mobile') ? 2276 : 720}"><rect width="100%" height="100%" fill="#f5d4dc"/></svg>` }));
+  await page.route('**/api/cms/hero_carousel', route => route.fulfill({ json: { success: true, content: startupHero } }));
+}
 async function fixture(page, { waitForSettings } = {}) {
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -24,6 +38,28 @@ async function fixture(page, { waitForSettings } = {}) {
 }
 
 for (const width of [390, 1440]) {
+  test(`the configured collection is visible before JavaScript and hands over to the carousel at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const errors = await fixture(page);
+    await serveStartup(page);
+    let release;
+    const bundleReady = new Promise(resolve => { release = resolve; });
+    await page.route(/\/assets\/index-[^/]+\.js$/, async route => { await bundleReady; await route.continue(); });
+    try {
+      await page.goto(origin, { waitUntil: 'commit' });
+      const initial = page.locator('.storefront-initial-hero');
+      await expect(initial).toBeVisible();
+      await expect(initial).toHaveAttribute('fetchpriority', 'high');
+      await expect.poll(() => initial.evaluate((image, expectedSource) => image.naturalWidth > 0 && image.currentSrc.endsWith(expectedSource), width < 768 ? '/startup-mobile.svg' : '/startup-desktop.svg')).toBe(true);
+      await expect(page.locator('#storefront-boot-loader')).toBeHidden();
+      await expect(page.locator('.seo-document')).toBeHidden();
+    } finally { release(); }
+    await expect(page.locator('header[data-active-theme]')).toBeVisible();
+    await expect(page.locator('.storefront-initial-home')).toHaveCount(0);
+    await expect(page.getByRole('img', { name: 'Current featured collection', exact: true })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
   test(`refresh shows the branded loader before JavaScript and while settings load at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     let settingsReady, bundleReady;
@@ -55,6 +91,59 @@ for (const width of [390, 1440]) {
     expect(errors).toEqual([]);
   });
 }
+
+test('the initial collection preserves readable content with JavaScript disabled or a failed bundle', async ({ browser, page }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const noScript = await context.newPage();
+    await fixture(noScript); await serveStartup(noScript); await noScript.goto(origin);
+    await expect(noScript.locator('.seo-document')).toBeVisible();
+    await expect(noScript.locator('.storefront-initial-home')).toBeHidden();
+    await expect(noScript.locator('#storefront-boot-loader')).toBeHidden();
+  } finally { await context.close(); }
+  await fixture(page); await serveStartup(page);
+  await page.route(/\/assets\/index-[^/]+\.js$/, route => route.abort());
+  await page.goto(origin);
+  await expect(page.locator('.seo-document')).toBeVisible();
+  await expect(page.locator('.storefront-initial-home')).toBeHidden();
+  await expect(page.locator('#storefront-boot-loader')).toHaveCount(0);
+});
+
+test('critical homepage styles display the collection while the full stylesheet is still downloading', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  const errors = await fixture(page); await serveStartup(page);
+  let release;
+  const stylesReady = new Promise(resolve => { release = resolve; });
+  await page.route(/\/assets\/index-[^/]+\.css$/, async route => { await stylesReady; await route.continue(); });
+  try {
+    await page.goto(origin, { waitUntil: 'commit' });
+    await expect(page.locator('.storefront-initial-hero')).toBeVisible();
+    const bounds = await page.locator('.storefront-initial-hero').boundingBox();
+    expect(bounds.width).toBe(390);
+    await expect(page.locator('.storefront-initial-home header .christmas-mainbar')).toHaveCSS('background-color', 'rgb(249, 174, 175)');
+    await expect(page.locator('header[data-active-theme]')).toHaveCount(0);
+  } finally { release(); }
+  await expect(page.locator('header[data-active-theme]')).toBeVisible();
+  await expect(page.locator('.storefront-initial-home')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('scrolling the initial collection before JavaScript loads keeps the shopper position when React starts', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  const errors = await fixture(page); await serveStartup(page);
+  let release;
+  const bundleReady = new Promise(resolve => { release = resolve; });
+  await page.route(/\/assets\/index-[^/]+\.js$/, async route => { await bundleReady; await route.continue(); });
+  try {
+    await page.goto(origin, { waitUntil: 'commit' });
+    await expect(page.locator('.storefront-initial-hero')).toBeVisible();
+    await page.mouse.wheel(0, 120);
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  } finally { release(); }
+  await expect(page.locator('header[data-active-theme]')).toBeVisible();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  expect(errors).toEqual([]);
+});
 
 test('public content stays readable without JavaScript and when the application bundle fails', async ({ browser, page }) => {
   const context = await browser.newContext({ javaScriptEnabled: false });

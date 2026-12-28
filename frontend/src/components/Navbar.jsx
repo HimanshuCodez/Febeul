@@ -1,5 +1,6 @@
 import ResponsiveImage from './ResponsiveImage';
-import { useState, useEffect, useRef } from "react";
+import BrandLogo from './BrandLogo';
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import {
   Search,
   Heart,
@@ -16,12 +17,12 @@ import {
   ChevronUp,
 } from "lucide-react";
 import SwipingMessages from "./SwippingMsgs";
-import SearchBar from "./SearchBar";
+const SearchBar = lazy(() => import('./SearchBar'));
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import useAuthStore from "../store/authStore";
 import axios from "axios";
 import { toast } from "react-hot-toast";
-import NotificationCenter from './NotificationCenter';
+const NotificationCenter = lazy(() => import('./NotificationCenter'));
 import { SeasonalHeaderDecor, SeasonalLogoDecor } from './SeasonalDecor';
 import useThemeStore from '../store/themeStore';
 
@@ -114,6 +115,7 @@ export default function Header() {
   const seasonalEnabled = activeTheme !== 'none';
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isDesktop, setIsDesktop] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [openMegaMenus, setOpenMegaMenus] = useState({}); // New state for accordions
   const [bestsellers, setBestsellers] = useState([]); // State for bestsellers
   const [taxonomy, setTaxonomy] = useState(DEFAULT_TAXONOMY); // Admin-managed Category/Fabric/Type lists
@@ -129,6 +131,13 @@ export default function Header() {
 
   const isLuxeMember = user?.isLuxeMember;
 
+  useEffect(() => {
+    const viewport = window.matchMedia('(min-width: 768px)');
+    const update = () => setIsDesktop(viewport.matches);
+    viewport.addEventListener('change', update);
+    return () => viewport.removeEventListener('change', update);
+  }, []);
+
   const handleBestsellerClick = (product) => {
     if (product.isLuxePrive && !isLuxeMember) {
       navigate('/luxe');
@@ -141,18 +150,21 @@ export default function Header() {
   };
 
   useEffect(() => {
+    if (!isMenuOpen || bestsellers.length) return;
+    const controller = new AbortController();
     const fetchBestsellers = async () => {
       try {
-        const response = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/product/bestsellers`);
+        const response = await axios.get(`${import.meta.env.VITE_BACKEND_URL}/api/product/bestsellers`, { signal: controller.signal });
         if (response.data.success) {
           setBestsellers(response.data.products.slice(0, 4));
         }
       } catch (error) {
-        console.error("Error fetching bestsellers:", error);
+        if (!axios.isCancel(error)) console.error("Error fetching bestsellers:", error);
       }
     };
     fetchBestsellers();
-  }, []);
+    return () => controller.abort();
+  }, [isMenuOpen, bestsellers.length]);
 
   useEffect(() => {
     const loadTaxonomy = async () => {
@@ -241,7 +253,7 @@ export default function Header() {
     <header data-active-theme={activeTheme} className={`w-full sticky top-0 z-40 border-t border-white bg-white shadow-md md:border-t-0${seasonalEnabled ? ' seasonal-header' : ''}${activeTheme === 'christmas' ? ' christmas-header' : ''}`}>
       {/* Top Banner */}
       <div className="christmas-topbar bg-black text-white">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between text-sm">
+        <div className="max-w-7xl mx-auto min-h-14 px-4 py-2.5 flex items-center justify-between text-sm">
           <div className="mr-3 min-w-0 flex-1"> {/* Social links + swiping messages */}
             <SwipingMessages className="!justify-start" messagesClassName="hidden md:block" />
           </div>
@@ -261,7 +273,7 @@ export default function Header() {
               </span>
               <span>Help</span>
             </Link>
-            {isAuthenticated && <NotificationCenter />}
+            {isAuthenticated && <Suspense fallback={null}><NotificationCenter /></Suspense>}
           </div>
         </div>
       </div>
@@ -281,13 +293,13 @@ export default function Header() {
                       <Search className="h-6 w-6" />
                     </button>
                     <div className="christmas-desktop-search hidden md:block w-full max-w-sm lg:max-w-lg ml-4"> {/* SearchBar desktop only */}
-                      <SearchBar />
+                      {isDesktop && <Suspense fallback={<div className="h-10" />}><SearchBar /></Suspense>}
                     </div>
                   </div>
                   
                   <div className="flex-shrink-0 flex-1 flex justify-center"> {/* Centered Logo */}
                     <Link to="/" className={seasonalEnabled ? 'christmas-logo-link' : undefined}>
-                      <img src="/removebgLogo.png" alt="Febeul" className="h-12 w-auto" />
+                      <BrandLogo alt="Febeul" width={257} height={102} className="h-12 w-auto" />
                       {seasonalEnabled && <SeasonalLogoDecor theme={activeTheme} />}
                     </Link>
                   </div>
@@ -317,7 +329,7 @@ export default function Header() {
               {/* Navigation */}
               <nav className="christmas-navigation bg-black border-b">
                 {/* Desktop Menu */}
-                <div className="w-full px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
+                {isDesktop && <div className="w-full px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
                   <div className="flex h-14 items-center">
                     <div className="christmas-category-links flex w-full items-center justify-around">
                       {navigation.filter(item => item.title !== "BESTSELLERS").map((item, index) => (
@@ -419,7 +431,7 @@ export default function Header() {
                       ))}
                     </div>
                   </div>
-                </div>
+                </div>}
               </nav>
       </div>
       {/* Mobile Menu Overlay and Content */}
@@ -552,7 +564,9 @@ export default function Header() {
         <div className="md:hidden fixed inset-0 bg-white z-50 p-4">
           <div className="flex items-center gap-2">
             <div className="flex-grow">
-              <SearchBar onNavigate={() => setIsSearchOpen(false)} onClose={() => setIsSearchOpen(false)} />
+              <Suspense fallback={<div className="h-10" role="status" aria-label="Loading search" />}>
+                <SearchBar onNavigate={() => setIsSearchOpen(false)} onClose={() => setIsSearchOpen(false)} />
+              </Suspense>
             </div>
             <button type="button" aria-label="Close search" className="relative z-50 p-1" onClick={() => setIsSearchOpen(false)}>
               <X className="h-6 w-6 text-gray-600" />

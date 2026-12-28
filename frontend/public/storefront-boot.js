@@ -1,6 +1,15 @@
 // Run before the body is parsed so the public HTML does not flash before React.
 // Without JavaScript the normal, readable public document remains visible.
 (() => {
+  for (const link of document.querySelectorAll('link[data-storefront-style]')) {
+    const apply = () => {
+      if (link.rel !== 'preload') return;
+      link.rel = 'stylesheet';
+      link.removeAttribute('as');
+    };
+    link.addEventListener('load', apply);
+    if (performance.getEntriesByName(link.href).some(resource => resource.responseEnd > 0)) apply();
+  }
   if (document.documentElement.classList.contains('storefront-ready')) return;
   document.documentElement.classList.add('storefront-booting');
   let deadline;

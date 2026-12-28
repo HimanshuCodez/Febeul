@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion as Motion } from "framer-motion";
+import { m as Motion } from "framer-motion";
 import { ArrowUpRight, Crown, Gem, Gift, Headphones, Heart, Pause, Play, Sparkles, Tag, Truck, X, Zap } from "lucide-react";
 import { Link } from "react-router-dom";
 import "./MembershipWelcome.css";

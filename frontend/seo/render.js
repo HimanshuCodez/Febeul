@@ -1,6 +1,8 @@
 import { SHOPPING_GUIDES } from '../../shared/shoppingGuides.js';
 import { absoluteStorefrontUrl, categoryName, categorySlug, inStock, productPath, productSizes, stockedSizes, STOREFRONT_ORIGIN } from '../../shared/storefrontSeo.js';
-import { responsiveImageProps } from '../../shared/responsiveImages.js';
+import { heroImageProps } from '../../shared/responsiveImages.js';
+import { typographyFontUrl } from '../../shared/storefrontTypography.js';
+import { resolveStorefrontTheme, storefrontThemeStyle } from '../../shared/storefrontTheme.js';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 export const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -37,7 +39,8 @@ export function renderPageContent(page) {
     }
     if (page.products?.length) content += `<section aria-label="Products">${page.products.map(productSummary).join('')}</section>`;
     if (page.type === 'missing') content += `<p>${link('/products', 'Browse available products')}</p>`;
-    return `<main class="seo-document">${nav}<h1>${escapeHtml(page.heading)}</h1>${content}</main>`;
+    const policies = `<nav aria-label="Store policies">${link('/DataPrivacy', 'Privacy policy')} · ${link('/TermsConditions', 'Terms and conditions')} · ${link('/ReturnRefund', 'Returns and refunds')} · ${link('/PaymentPolicy', 'Payment policy')} · ${link('/GiftWrapPolicy', 'Gift wrap policy')} · ${link('/LuxePolicy', 'Luxe policy')} · ${link('/GrievanceRedressals', 'Grievance redressal')} · ${link('/Faq', 'Frequently asked questions')}</nav>`;
+    return `<main class="seo-document">${nav}<h1>${escapeHtml(page.heading)}</h1>${content}${policies}</main>`;
 }
 
 export function renderHead(page) {
@@ -56,15 +59,54 @@ export function renderHead(page) {
       ${page.schema ? `<script data-seo id="seo-schema" type="application/ld+json">${safeJson(page.schema)}</script>` : ''}`;
 }
 
+// Show the actual first collection while the application downloads. These links
+// work before React starts; the public SEO document remains the no-JS fallback.
+function renderHomepageStartup(bootstrap) {
+    const slide = bootstrap?.hero_carousel?.slides?.[0];
+    if (bootstrap?.settings?.maintenanceMode || !(slide?.mobile || slide?.desktop)) return '';
+    const theme = resolveStorefrontTheme(bootstrap.themeSettings).activeTheme;
+    const seasonal = theme !== 'none';
+    const styles = Object.entries(storefrontThemeStyle(theme) || {}).map(([key, value]) => `${key}:${value}`).join(';');
+    const desktop = heroImageProps(slide.desktop || slide.mobile);
+    const mobile = heroImageProps(slide.mobile || slide.desktop, { mobile: true });
+    const desktopAvif = heroImageProps(slide.desktop || slide.mobile, { format: 'avif' });
+    const mobileAvif = heroImageProps(slide.mobile || slide.desktop, { mobile: true, format: 'avif' });
+    const responsive = image => image.srcSet ? ` srcset="${escapeHtml(image.srcSet)}" sizes="100vw"` : '';
+    const avifSource = (image, media) => image.srcSet ? `<source type="image/avif" media="${media}" srcset="${escapeHtml(image.srcSet)}" sizes="100vw">` : '';
+    const picture = `<picture data-storefront-hero>${avifSource(mobileAvif, '(max-width: 767px)')}${avifSource(desktopAvif, '(min-width: 768px)')}<source media="(max-width: 767px)" srcset="${escapeHtml(mobile.srcSet || mobile.src)}" sizes="100vw"><img class="storefront-initial-hero" src="${escapeHtml(desktop.src)}"${responsive(desktop)} width="1280" height="720" alt="${escapeHtml(slide.alt || 'Featured nightwear collection 1')}" fetchpriority="high" loading="eager" decoding="async"></picture>`;
+    let href = '';
+    try { const url = new URL(slide.link, STOREFRONT_ORIGIN); if (slide.link && ['http:', 'https:'].includes(url.protocol)) href = url.href; } catch { /* The collection image remains useful without a link. */ }
+    const icon = path => `<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+    const menu = icon('<path d="M4 6h16M4 12h16M4 18h16"/>');
+    const search = icon('<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>');
+    const account = icon('<circle cx="12" cy="8" r="4"/><path d="M6 21v-2a6 6 0 0 1 12 0v2"/>');
+    const bag = icon('<path d="m6 3-3 5v12a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V8l-3-5ZM3 8h18M9 12a3 3 0 0 0 6 0"/>');
+    const help = icon('<path d="M3 14v-3a9 9 0 0 1 18 0v3M3 12h3v8H3zM18 12h3v8h-3z"/>');
+    return `<div class="storefront-initial-home" style="${escapeHtml(styles)}">
+      <div class="mobile-only${seasonal ? ' seasonal-mobile-message' : ''}" style="height:24px;background:#000;color:white;text-align:center;font-size:12px;line-height:24px">FEBEUL</div>
+      <header class="w-full border-t border-white bg-white${seasonal ? ' seasonal-header' : ''}">
+        <div class="christmas-topbar bg-black text-white"><div class="max-w-7xl mx-auto px-4 flex items-center justify-between" style="min-height:56px"><a href="/products">Shop the collection</a><a href="/support" class="flex items-center gap-1">${help}<span>Help</span></a></div></div>
+        <div class="christmas-mainbar bg-[#f9aeaf] border-b"><div class="christmas-main-row max-w-7xl mx-auto px-4 py-2 flex items-center justify-between">
+          <nav aria-label="Shop" class="flex-1 flex items-center"><a href="/products" aria-label="Browse collections" class="p-2 text-gray-700">${menu}</a><a href="/products?search=" aria-label="Search products" class="p-2 text-gray-700">${search}</a></nav>
+          <div class="flex-shrink-0 flex-1 flex justify-center"><a href="/"${seasonal ? ' class="christmas-logo-link"' : ''}><picture><source type="image/webp" srcset="/brand-logo.webp"><img src="/removebgLogo.png" alt="Febeul" width="257" height="102" class="h-12 w-auto"></picture></a></div>
+          <nav aria-label="Your shopping" class="christmas-tools flex-1 flex items-center justify-end gap-3 md:gap-5"><a href="/auth" aria-label="Sign in or create an account" class="text-gray-700">${account}</a><a href="/cart" aria-label="Shopping bag" class="text-gray-700">${bag}</a></nav>
+        </div></div><nav class="christmas-navigation bg-black border-b" aria-label="Collections"><div class="hidden md:flex h-14 items-center justify-around text-white">${link('/products/babydoll', 'BABYDOLL')}${link('/products/lingerie', 'LINGERIE')}${link('/products/nighty', 'NIGHTY')}${link('/products/pajamas', 'PAJAMAS')}</div></nav>
+      </header><section aria-label="Featured collections">${href ? `<a href="${escapeHtml(href)}">${picture}</a>` : picture}</section></div>`;
+}
+
 export function renderDocument(template, page, catalog = null, bootstrap = null) {
     const head = renderHead(page);
+    const fontUrl = typographyFontUrl(bootstrap?.typographySettings);
+    const fonts = fontUrl ? `<link id="google-fonts-typography" rel="preload" as="style" href="${escapeHtml(fontUrl)}">` : '';
+    const startup = page.type === 'home' ? renderHomepageStartup(bootstrap) : '';
     const firstSlide = bootstrap?.hero_carousel?.slides?.[0];
     const preloads = page.type === 'home' && firstSlide ? [['(max-width: 767px)', firstSlide.mobile || firstSlide.desktop], ['(min-width: 768px)', firstSlide.desktop || firstSlide.mobile]].filter(([, source]) => source).map(([media, source]) => {
-        const image = responsiveImageProps(source, { width: 1280, widths: media.includes('max-width') ? [360, 480, 640, 750, 960] : [640, 960, 1280, 1600, 1920] });
-        return `<link rel="preload" as="image" fetchpriority="high" media="${media}" href="${escapeHtml(image.src)}"${image.srcSet ? ` imagesrcset="${escapeHtml(image.srcSet)}" imagesizes="100vw"` : ''}>`;
+        const image = heroImageProps(source, { mobile: media.includes('max-width'), format: 'avif' });
+        return `<link rel="preload" as="image" fetchpriority="high" media="${media}"${image.srcSet ? ' type="image/avif"' : ''} href="${escapeHtml(image.src)}"${image.srcSet ? ` imagesrcset="${escapeHtml(image.srcSet)}" imagesizes="100vw"` : ''}>`;
     }).join('') : '';
-    return template.replace(/<!--seo-head-start-->[\s\S]*?<!--seo-head-end-->/, `<!--seo-head-start-->${head}<!--seo-head-end-->${preloads}`)
-        .replace('<div id="root"></div>', `<div id="root">${page.type === 'private' ? '' : renderPageContent(page)}</div>${catalog ? `<script id="seo-catalog" type="application/json">${safeJson(catalog)}</script>` : ''}${bootstrap ? `<script id="storefront-bootstrap" type="application/json">${safeJson(bootstrap)}</script>` : ''}`);
+    return template.replace('class="storefront-booting"', startup ? 'class="storefront-booting storefront-home-booting"' : 'class="storefront-booting"')
+        .replace(/<!--seo-head-start-->[\s\S]*?<!--seo-head-end-->/, `<!--seo-head-start-->${head}<!--seo-head-end-->${preloads}${fonts}`)
+        .replace('<div id="root"></div>', `<div id="root">${startup}${page.type === 'private' ? '' : renderPageContent(page)}</div>${catalog ? `<script id="seo-catalog" type="application/json">${safeJson(catalog)}</script>` : ''}${bootstrap ? `<script id="storefront-bootstrap" type="application/json">${safeJson(bootstrap)}</script>` : ''}`);
 }
 
 export function renderSitemap(urls) {

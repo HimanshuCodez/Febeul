@@ -118,3 +118,6 @@
 @media (prefers-reduced-motion: reduce) {
   .cookie-consent-button { transition: none; }
 }
+.cookie-consent-bar { animation: cookie-consent-enter .4s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes cookie-consent-enter { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cookie-consent-bar { animation: none; } }

@@ -14,10 +14,11 @@ import "./index.css";
 const Profile = lazy(() => import('./Pages/Profile'));
 const Wishlist = lazy(() => import('./Pages/Wishlist'));
 const Cart = lazy(() => import('./Pages/Cart'));
-import Address from "./Pages/Address"; // Added import
+const Address = lazy(() => import('./Pages/Address'));
 const Support = lazy(() => import('./Pages/Support'));
-import Chatbot from "./components/Chatbot";
-import FebeulMembership from "./components/Membership";
+const Chatbot = lazy(() => import('./components/Chatbot'));
+const FebeulMembership = lazy(() => import('./components/Membership'));
+import AfterFirstPaint from './components/AfterFirstPaint';
 const AuthPage = lazy(() => import('./Pages/AuthPage'));
 const ProductPage = lazy(() => import('./Pages/ProductPage'));
 const AllProducts = lazy(() => import('./Pages/AllProducts'));
@@ -34,7 +35,8 @@ const TermsConditions = lazy(() => import('./components/FooterItems/TermsConditi
 const GiftWrapPolicy = lazy(() => import('./components/FooterItems/GiftWrapPolicy'));
 const DynamicPolicy = lazy(() => import('./components/FooterItems/DynamicPolicy'));
 const GiftWrapSelector = lazy(() => import('./Pages/GiftWrap'));
-import Footer from "./components/Footer";
+const Footer = lazy(() => import('./components/Footer'));
+import DeferredSection from './components/DeferredSection';
 import Header from "./components/Navbar";
 const LuxePage = lazy(() => import('./Pages/Luxe'));
 const Bestseller = lazy(() => import('./Pages/BestSeller'));
@@ -46,17 +48,19 @@ import { Toaster } from "react-hot-toast";
 const MaintenancePage = lazy(() => import('./Pages/Maintenance'));
 const BlockedPage = lazy(() => import('./Pages/Blocked'));
 import SwipingMessages from "./components/SwippingMsgs";
-import FebeulLoader from "./components/Loader";
+import FebeulLoader from "./components/RouteLoader";
 import ScrollToTop from "./components/ScrollToTop";
 import BackToTop from "./components/BackToTop";
 import AnalyticsConsent from "./analytics/AnalyticsConsent";
 import AffiliateTracking from './affiliate/AffiliateTracking';
 import useThemeStore, { refreshStorefrontTheme, startStorefrontThemeSync } from './store/themeStore';
 import { storefrontThemeStyle } from '../../shared/storefrontTheme.js';
-import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
+const NotificationCenter = lazy(() => import('./components/NotificationCenter'));
+import AutomaticNotificationPermission from './components/AutomaticNotificationPermission';
 import { SeoCatalogProvider } from './seo/catalog';
 import SeoManager from './seo/SeoManager';
 import { bootstrapContent } from './utils/storefrontBootstrap';
+import { typographyFontUrl } from '../../shared/storefrontTypography.js';
 const SatinCollection = lazy(() => import('./Pages/SatinCollection'));
 const ShoppingGuide = lazy(() => import('./Pages/ShoppingGuide'));
 
@@ -115,15 +119,10 @@ const AppContent = () => {
 
   const applyTypography = (settings) => {
     if (!settings) return;
+    const mobileTypography = window.matchMedia('(max-width: 767px)').matches;
 
-    // Load Google Fonts
-    const fontsToLoad = [settings.primaryFont, settings.accentFont];
-    const uniqueFonts = [...new Set(fontsToLoad)].filter(font => 
-      font && !['Arial', 'Verdana', 'Georgia', 'Times New Roman', 'Courier New', 'system-ui'].includes(font)
-    );
-
-    if (uniqueFonts.length > 0) {
-      const fontString = uniqueFonts.map(font => `family=${font.replace(/\s+/g, '+')}:wght@300;400;500;600;700;800`).join('&');
+    const fontUrl = typographyFontUrl(settings);
+    if (fontUrl) {
       const linkId = 'google-fonts-typography';
       let link = document.getElementById(linkId);
 
@@ -133,7 +132,9 @@ const AppContent = () => {
         link.rel = 'stylesheet';
         document.head.appendChild(link);
       }
-      link.href = `https://fonts.googleapis.com/css2?${fontString}&display=swap`;
+      if (link.getAttribute('href') !== fontUrl) link.href = fontUrl;
+      link.rel = 'stylesheet';
+      link.removeAttribute('as');
     }
 
     // Apply CSS Variables
@@ -161,7 +162,7 @@ const AppContent = () => {
     root.style.setProperty('--h3-size', `${settings.h3Size}px`);
 
     // Mobile sizes
-    if (window.innerWidth < 768) {
+    if (mobileTypography) {
       root.style.setProperty('--base-font-size', `${settings.mobileBaseFontSize}px`);
       root.style.setProperty('--h1-size', `${settings.mobileH1Size || settings.h1Size * 0.7}px`);
     }
@@ -250,10 +251,10 @@ const AppContent = () => {
         {/* Catch-all (404) */}
         <Route path="*" element={<h2>404 Page Not Found</h2>} />
       </Routes></Suspense>
-      <Chatbot />
+      <AfterFirstPaint><Suspense fallback={null}><Chatbot /></Suspense></AfterFirstPaint>
       {showHeaderFooter && <BackToTop />}
-      {location.pathname !== "/" && <FebeulMembership />}
-      {showHeaderFooter && <Footer />}
+      {location.pathname !== "/" && <AfterFirstPaint><Suspense fallback={null}><FebeulMembership /></Suspense></AfterFirstPaint>}
+      {showHeaderFooter && <DeferredSection label="Footer" height={900} contentHasLandmark><Footer /></DeferredSection>}
     </div>
   );
 };

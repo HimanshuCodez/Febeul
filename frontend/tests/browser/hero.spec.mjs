@@ -104,6 +104,9 @@ async function expectSectionMedia(page, name, source, ratio) {
   const section = page.getByRole('region', { name, exact: true });
   await section.scrollIntoViewIfNeeded();
   const media = section.locator('img');
+  // Network imports finish in real time while this fixture pauses browser time.
+  // Advance the Suspense handover as the module and CMS response become ready.
+  await expect.poll(async () => { await page.clock.runFor(100); return media.count(); }, { timeout: 10000 }).toBe(1);
   await expect(media).toHaveAttribute('src', source);
   await expect.poll(() => media.evaluate(el => el.complete && el.naturalWidth > 0 && el.currentSrc === new URL(el.getAttribute('src'), document.baseURI).href)).toBe(true);
   await expect.poll(async () => {

@@ -1,18 +1,17 @@
-import React, { lazy, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import React, { lazy, Suspense } from 'react'
+import { Link } from 'react-router-dom'
 import Hero from '../components/HeroSection'
 import OfferBar from '../components/ReturnBanner'
-import StylesSection from '../components/Banner';
-import Spotlight from '../components/Spotlight'
+const StylesSection = lazy(() => import('../components/Banner'));
+const Spotlight = lazy(() => import('../components/Spotlight'));
 const BlackBanner = lazy(() => import('../components/BlackBanner'));
-import LingerieRobeSection from '../components/Pose';
-import DiscountBanner from '../components/JoinNow';
+const LingerieRobeSection = lazy(() => import('../components/Pose'));
+const DiscountBanner = lazy(() => import('../components/JoinNow'));
 const AllProductsCarousel = lazy(() => import('../components/Extras/AllProductsCarousel'));
 const BestSellerCarousel = lazy(() => import('../components/Extras/BestSellerCarousel'));
 import DeferredSection from '../components/DeferredSection';
-import FebeulMembership from '../components/Membership'
-import HomeGiftOffer from '../components/HomeGiftOffer'
-import { SeasonalAtmosphere } from '../components/SeasonalDecor'
+import AfterFirstPaint from '../components/AfterFirstPaint';
+const HomeEnhancements = lazy(() => import('../components/HomeEnhancements'));
 import useThemeStore from '../store/themeStore'
 import ShoppingDiscovery from '../components/ShoppingDiscovery'
 
@@ -45,22 +44,17 @@ const SectionHeading = ({ title, subtitle, subtitleLink }) => (
 
 const Home = () => {
   const activeTheme = useThemeStore(state => state.activeTheme);
-  const [giftOpen, setGiftOpen] = useState(false);
-  const location = useLocation();
-  const returningToGift = new URLSearchParams(location.search).get('gift') === '1';
   return (
     <main id="main-content" className={activeTheme !== 'none' ? `seasonal-home${activeTheme === 'christmas' ? ' christmas-home' : ''}` : undefined}>
-      <FebeulMembership autoOpenDelay={2000} autoOpenPaused={giftOpen || returningToGift} centered />
-      <HomeGiftOffer open={giftOpen} onOpenChange={setGiftOpen} />
-      {activeTheme !== 'none' && <SeasonalAtmosphere theme={activeTheme} />}
+      <AfterFirstPaint><Suspense fallback={null}><HomeEnhancements activeTheme={activeTheme} /></Suspense></AfterFirstPaint>
       <Hero />
       <OfferBar />
-      <div className="home-deferred-section"><Spotlight /></div>
+      <DeferredSection label="Shop by category" height={550}><Spotlight /></DeferredSection>
       <DeferredSection label="Live shopping" height={900}><BlackBanner /></DeferredSection>
      
-      <div className="home-deferred-section"><DiscountBanner /></div>
-      <div className="home-deferred-section"><LingerieRobeSection /></div>
-      <div className="home-deferred-section"><StylesSection /></div>
+      <DeferredSection label="Membership offers" height={300}><DiscountBanner /></DeferredSection>
+      <DeferredSection label="Pose collection" height={700} contentHasLandmark><LingerieRobeSection /></DeferredSection>
+      <DeferredSection label="Style categories" height={700} contentHasLandmark><StylesSection /></DeferredSection>
       <section className="home-deferred-section mx-auto max-w-[1440px] px-4 py-8 sm:px-8">
         <SectionHeading
           title="Trendings"

@@ -39,6 +39,10 @@ async function mockStore(page, { outage = false } = {}) {
 }
 const flush = page => page.evaluate(async () => { const { analytics } = await import('/src/analytics/runtime.js'); await analytics.flush(); });
 const storedIDs = page => page.evaluate(() => [localStorage.getItem('febeul.analytics-visitor'), sessionStorage.getItem('febeul.analytics-session')]);
+const openFooterSettings = async page => {
+  await page.getByRole('region', { name: 'Footer', exact: true }).or(page.getByRole('contentinfo')).first().scrollIntoViewIfNeeded();
+  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+};
 
 test('responsive consent, rejecting, accepting, no backfill, and withdrawal through footer', async ({ page }) => {
   const data = await mockStore(page);
@@ -53,7 +57,7 @@ test('responsive consent, rejecting, accepting, no backfill, and withdrawal thro
   await expect(page.getByRole('checkbox')).toHaveCount(1);
   await page.getByRole('button', { name: 'Reject optional', exact: true }).click();
   await flush(page); expect(data.events).toHaveLength(0); expect(await storedIDs(page)).toEqual([null, null]);
-  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await openFooterSettings(page);
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Save preferences' }).click();
   await flush(page); expect(data.events).toHaveLength(0);
@@ -62,7 +66,7 @@ test('responsive consent, rejecting, accepting, no backfill, and withdrawal thro
   expect(data.events.filter(event => event.name === 'page_view')).toHaveLength(1);
   expect(data.events.filter(event => event.name === 'search')).toHaveLength(1);
   expect(JSON.stringify(data.events)).not.toContain('secret');
-  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await openFooterSettings(page);
   await page.getByRole('checkbox').uncheck(); await page.getByRole('button', { name: 'Save preferences' }).click();
   expect(await storedIDs(page)).toEqual([null, null]);
   await page.goto(`${shop}/products?search=another`, { waitUntil: 'domcontentloaded' }); await flush(page);
@@ -100,7 +104,7 @@ test('Home keeps cookie choices accessible before the timed membership popup', a
   await expect(banner).toHaveCount(0);
   await page.getByRole('button', { name: 'Close membership popup' }).click();
   await page.clock.runFor(500);
-  await page.getByRole('button', { name: 'Cookie settings', exact: true }).click();
+  await openFooterSettings(page);
   await page.getByRole('button', { name: 'Save preferences' }).click();
   await page.clock.fastForward(2500);
   await expect(page.getByRole('button', { name: 'Close membership popup' })).toHaveCount(0);

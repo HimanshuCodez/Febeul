@@ -1,0 +1,89 @@
+{
+  "note": "Controlled local gzip-compressed production builds use the same captured public CMS/catalog content and actual remote image/font assets. Not a live PageSpeed result; production compression, CPU and network conditions differ.",
+  "before": {
+    "checkedAt": "2026-12-28T05:58:59.751Z",
+    "lighthouseVersion": "13.9.1",
+    "scores": {
+      "performance": 65,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "agentic-browsing": 82
+    },
+    "metrics": {
+      "first-contentful-paint": {
+        "value": 2301.7355,
+        "display": "2.3 s"
+      },
+      "largest-contentful-paint": {
+        "value": 4271.25335,
+        "display": "4.3 s"
+      },
+      "speed-index": {
+        "value": 2699.354795734531,
+        "display": "2.7 s"
+      },
+      "total-blocking-time": {
+        "value": 368.5,
+        "display": "370 ms"
+      },
+      "cumulative-layout-shift": {
+        "value": 0.1939743269418612,
+        "display": "0.194"
+      },
+      "total-byte-weight": {
+        "value": 695440,
+        "display": "Total size was 679 KiB"
+      }
+    }
+  },
+  "final": {
+    "checkedAt": "2026-12-28T09:29:21.653Z",
+    "lighthouseVersion": "13.9.1",
+    "scores": {
+      "performance": 88,
+      "accessibility": 100,
+      "best-practices": 100,
+      "seo": 100,
+      "agentic-browsing": 100
+    },
+    "metrics": {
+      "first-contentful-paint": {
+        "value": 1707.0434,
+        "display": "1.7 s"
+      },
+      "largest-contentful-paint": {
+        "value": 3445.6229,
+        "display": "3.4 s"
+      },
+      "speed-index": {
+        "value": 1707.0434,
+        "display": "1.7 s"
+      },
+      "total-blocking-time": {
+        "value": 170,
+        "display": "170 ms"
+      },
+      "cumulative-layout-shift": {
+        "value": 0,
+        "display": "0"
+      },
+      "total-byte-weight": {
+        "value": 474125,
+        "display": "Total size was 463 KiB"
+      }
+    }
+  },
+  "renderBlockingRequests": [],
+  "targetAbove90Verified": false,
+  "deployed": false,
+  "validation": {
+    "productionBuild": true,
+    "nodeChecks": 32,
+    "productionBrowserCases": 11,
+    "promotionCases": 10,
+    "mobileControlCases": 8,
+    "privacyBrowserCases": 2,
+    "otherBrowserRegressions": "Checkout, authentication, affiliates, coupons, hero and scroll restoration passed, including rechecked paused-clock media fixtures."
+  }
+}

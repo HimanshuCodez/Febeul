@@ -77,6 +77,11 @@ export default function ScrollToTop() {
     active.current = entry; remember(positions.current, key, entry.point);
     let anchor;
     try { anchor = !saved && location.hash ? decodeURIComponent(location.hash.slice(1)) : null; } catch { /* Invalid fragment. */ }
+    // A fresh document already has the browser's initial position. Reading its
+    // scroll offsets here forces layout of the newly committed storefront before
+    // the first frame. Keep early user scrolling and let the browser paint it.
+    // Saved positions, fragment links and in-app navigation still restore below.
+    if (!previous && !saved && !anchor) return;
     const apply = () => {
       if (entry.restoring) {
         setScrollTarget(entry.point.y);
