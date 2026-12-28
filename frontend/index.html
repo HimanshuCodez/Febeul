@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="storefront-booting">
   <head>
     <meta charset="UTF-8" />
    <link rel="icon" type="image/svg+xml" href="/logo.jpg" />
@@ -21,14 +21,15 @@
       @keyframes storefront-boot-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { #storefront-boot-loader span { animation: none; } }
     </style>
-    <script src="/storefront-boot.js"></script>
+    <noscript><style>html.storefront-booting #root > .seo-document { display: block; } html.storefront-booting #storefront-boot-loader { display: none; }</style></noscript>
+    <script src="/storefront-boot.js" defer></script>
+    <link rel="preconnect" href="https://ik.imagekit.io" />
+    <link rel="preconnect" href="https://febeul-gmqe.onrender.com" />
     <!--seo-head-start-->
     <title data-seo>FEBEUL | Nightwear &amp; Lingerie in India</title>
     <meta data-seo name="description" content="Explore FEBEUL nightwear, babydolls, satin styles and lingerie. Compare current INR prices, available sizes and product details.">
     <!--seo-head-end-->
     <script src="/febeul-tracking.js" defer></script>
-    <script src="https://accounts.google.com/gsi/client" async defer></script>
-    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
   </head>
   <body>
     <div id="storefront-boot-loader" role="status" aria-label="Loading FEBEUL"><strong aria-hidden="true">FEBEUL</strong><span aria-hidden="true"></span></div>

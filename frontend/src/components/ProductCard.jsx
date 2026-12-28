@@ -7,6 +7,7 @@ import axios from 'axios';
 import { toast } from 'react-hot-toast';
 import { getProductLink } from '../utils/productLinks';
 import ProductCouponBadges from './ProductCouponBadges';
+import ResponsiveImage from './ResponsiveImage';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -18,7 +19,10 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
     return idx === -1 ? 0 : idx;
   });
 
-  const { user, token, isAuthenticated, fetchWishlistCount } = useAuthStore();
+  const user = useAuthStore(state => state.user);
+  const token = useAuthStore(state => state.token);
+  const isAuthenticated = useAuthStore(state => state.isAuthenticated);
+  const fetchWishlistCount = useAuthStore(state => state.fetchWishlistCount);
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -108,7 +112,6 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
 
   return (
     <Motion.div
-      layout
       initial={revealOnScroll ? { opacity: 0, y: 30 } : false}
       whileInView={revealOnScroll ? { opacity: 1, y: 0 } : undefined}
       viewport={{ once: true, margin: "-50px" }}
@@ -119,18 +122,17 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
       onMouseLeave={() => setIsHovered(false)}
     >
       <div className="relative">
-        <Link
-          to={product.isLuxePrive && !isLuxeMember ? '#' : productLink}
-          onClick={handleProductClick}
-          className={`block ${product.isLuxePrive && !isLuxeMember ? 'cursor-not-allowed' : ''}`}
-        >
+        <div className="block">
           {/* Image Section */}
           <div className="relative aspect-[3/4] overflow-hidden bg-slate-100">
+            <Link to={product.isLuxePrive && !isLuxeMember ? '#' : productLink} onClick={handleProductClick} aria-label={product.name} className="absolute inset-0 block">
             <AnimatePresence mode="wait">
-              <Motion.img
+              <ResponsiveImage as={Motion.img}
                 key={isHovered ? hoverImage : defaultImage}
                 src={isHovered ? hoverImage : defaultImage}
                 alt={product.name}
+                width={600} height={800} imageWidth={640}
+                sizes="(max-width: 640px) 46vw, (max-width: 1024px) 30vw, 280px"
                 className="w-full h-full object-cover"
                 initial={{ opacity: 0.8, scale: 1.05 }}
                 animate={{ opacity: 1, scale: isHovered ? 1.1 : 1 }}
@@ -147,25 +149,22 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
               transition={{ duration: 0.8, ease: "easeInOut" }}
             />
 
+            </Link>
+
             {/* Action Buttons */}
-            <div className="absolute top-4 right-4 flex flex-col gap-3 z-20">
-              <Motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
+            <div className="absolute top-4 right-4 flex flex-col gap-3 z-20 transition-[opacity,transform] duration-200 md:opacity-0 md:translate-x-4 group-hover:opacity-100 group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:translate-x-0">
+              <button type="button"
+                aria-label={`${isWishlisted ? 'Remove' : 'Add'} ${product.name} ${isWishlisted ? 'from' : 'to'} wishlist`}
+                aria-pressed={isWishlisted}
                 onClick={handleWishlistToggle}
                 className={`p-2.5 rounded-full shadow-lg backdrop-blur-md transition-colors duration-300 ${
                   isWishlisted ? 'bg-pink-500 text-white' : 'bg-white/90 text-gray-700 hover:bg-white'
                 }`}
-                initial={{ x: 20, opacity: 0 }}
-                animate={{ x: isHovered ? 0 : 20, opacity: isHovered ? 1 : 0 }}
-                transition={{ delay: 0.1 }}
               >
                 <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-current' : ''}`} />
-              </Motion.button>
+              </button>
 
-              <Motion.button
-                whileHover={{ scale: 1.1 }}
-                whileTap={{ scale: 0.9 }}
+              <button type="button"
                 aria-label={`View ${product.name}`}
                 onClick={(e) => {
                   e.preventDefault();
@@ -178,12 +177,9 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
                   }
                 }}
                 className="p-2.5 bg-white/90 text-gray-700 rounded-full shadow-lg backdrop-blur-md hover:bg-white transition-colors duration-300"
-                initial={{ x: 20, opacity: 0 }}
-                animate={{ x: isHovered ? 0 : 20, opacity: isHovered ? 1 : 0 }}
-                transition={{ delay: 0.2 }}
               >
                 <Eye className="w-5 h-5" />
-              </Motion.button>
+              </button>
             </div>
 
             {/* Badges */}
@@ -192,7 +188,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
                 <Motion.span
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
-                  className="bg-red-500 text-white px-3 py-1 text-[10px] font-black rounded-full shadow-lg tracking-wider"
+                  className="bg-red-600 text-white px-3 py-1 text-[10px] font-black rounded-full shadow-lg tracking-wider"
                 >
                   {discount}% OFF
                 </Motion.span>
@@ -202,7 +198,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
                   initial={{ scale: 0.8, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   transition={{ delay: 0.1 }}
-                  className="bg-emerald-500 text-white px-3 py-1 text-[10px] font-black rounded-full shadow-lg tracking-wider flex items-center gap-1"
+                  className="bg-emerald-700 text-white px-3 py-1 text-[10px] font-black rounded-full shadow-lg tracking-wider flex items-center gap-1"
                 >
                   <Sparkles size={10} /> NEW
                 </Motion.span>
@@ -212,15 +208,15 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
             {/* Luxe Indicator */}
             {product.isLuxePrive && (
               <Motion.div
-                className="absolute bottom-4 left-4 w-12 h-12"
+                  className="pointer-events-none absolute bottom-4 left-4 w-12 h-12"
                 animate={{ rotate: [0, 5, -5, 0] }}
                 transition={{ duration: 4, repeat: Infinity }}
               >
-                <img src="/luxeprive.png" alt="Luxe" className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(255,215,0,0.5)]" />
+                <img src="/luxeprive.png" alt="Luxe" width={48} height={48} loading="lazy" decoding="async" className="w-full h-full object-contain drop-shadow-[0_0_8px_rgba(255,215,0,0.5)]" />
               </Motion.div>
             )}
           </div>
-        </Link>
+        </div>
 
         {/* Content Section */}
         <div className="p-4 space-y-3">
@@ -249,7 +245,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
               <div className="flex items-center gap-2">
                 <span className="text-base font-black text-gray-900">₹{displayPrice?.toLocaleString('en-IN')}</span>
                 {displayMrp > displayPrice && (
-                  <span className="text-xs text-gray-400 line-through font-medium">₹{displayMrp.toLocaleString('en-IN')}</span>
+                  <span className="text-xs text-gray-600 line-through font-medium">₹{displayMrp.toLocaleString('en-IN')}</span>
                 )}
               </div>
               <ProductCouponBadges sku={activeVariation.sku} />
@@ -275,7 +271,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
                         >
                             <div className="w-full h-full bg-gray-100">
                                 {variation.images?.[0] ? (
-                                    <img 
+                                    <ResponsiveImage width={48} height={60} imageWidth={160} sizes="48px"
                                       src={variation.images[0]} 
                                       alt="" 
                                       className="w-full h-full object-cover" 
@@ -290,7 +286,7 @@ const ProductCard = ({ product, onWishlistToggle, initialSku, revealOnScroll = t
                         </Motion.button>
                     ))}
                     {variations.length > 4 && (
-                      <span className="text-[10px] font-bold text-gray-400 ml-1">+{variations.length - 4}</span>
+                      <span className="text-[10px] font-bold text-gray-600 ml-1">+{variations.length - 4}</span>
                     )}
                 </div>
             )}

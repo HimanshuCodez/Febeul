@@ -1,5 +1,6 @@
 import { SHOPPING_GUIDES } from '../../shared/shoppingGuides.js';
 import { absoluteStorefrontUrl, categoryName, categorySlug, inStock, productPath, productSizes, stockedSizes, STOREFRONT_ORIGIN } from '../../shared/storefrontSeo.js';
+import { responsiveImageProps } from '../../shared/responsiveImages.js';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 export const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -55,10 +56,15 @@ export function renderHead(page) {
       ${page.schema ? `<script data-seo id="seo-schema" type="application/ld+json">${safeJson(page.schema)}</script>` : ''}`;
 }
 
-export function renderDocument(template, page, catalog = null) {
+export function renderDocument(template, page, catalog = null, bootstrap = null) {
     const head = renderHead(page);
-    return template.replace(/<!--seo-head-start-->[\s\S]*?<!--seo-head-end-->/, `<!--seo-head-start-->${head}<!--seo-head-end-->`)
-        .replace('<div id="root"></div>', `<div id="root">${page.type === 'private' ? '' : renderPageContent(page)}</div>${catalog ? `<script id="seo-catalog" type="application/json">${safeJson(catalog)}</script>` : ''}`);
+    const firstSlide = bootstrap?.hero_carousel?.slides?.[0];
+    const preloads = page.type === 'home' && firstSlide ? [['(max-width: 767px)', firstSlide.mobile || firstSlide.desktop], ['(min-width: 768px)', firstSlide.desktop || firstSlide.mobile]].filter(([, source]) => source).map(([media, source]) => {
+        const image = responsiveImageProps(source, { width: 1280, widths: media.includes('max-width') ? [360, 480, 640, 750, 960] : [640, 960, 1280, 1600, 1920] });
+        return `<link rel="preload" as="image" fetchpriority="high" media="${media}" href="${escapeHtml(image.src)}"${image.srcSet ? ` imagesrcset="${escapeHtml(image.srcSet)}" imagesizes="100vw"` : ''}>`;
+    }).join('') : '';
+    return template.replace(/<!--seo-head-start-->[\s\S]*?<!--seo-head-end-->/, `<!--seo-head-start-->${head}<!--seo-head-end-->${preloads}`)
+        .replace('<div id="root"></div>', `<div id="root">${page.type === 'private' ? '' : renderPageContent(page)}</div>${catalog ? `<script id="seo-catalog" type="application/json">${safeJson(catalog)}</script>` : ''}${bootstrap ? `<script id="storefront-bootstrap" type="application/json">${safeJson(bootstrap)}</script>` : ''}`);
 }
 
 export function renderSitemap(urls) {

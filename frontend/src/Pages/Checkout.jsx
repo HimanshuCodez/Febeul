@@ -1,3 +1,4 @@
+import { loadRazorpay } from '../utils/razorpay';
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { isCouponExpired } from '../../../shared/couponValidity.js';
 import { couponMatchesProductItems } from '../../../shared/couponScope.js';
@@ -688,6 +689,7 @@ export default function CheckoutPage() {
 
   const handleRazorpayPayment = async () => {
     try {
+      const Razorpay = await loadRazorpay();
       const orderItems = cartItems.map((item) => {
         const selectedVariation = item.variations?.find(
             (v) => v.color === item.color
@@ -782,10 +784,10 @@ export default function CheckoutPage() {
         },
       };
 
-      const rzp = new window.Razorpay(options);
+      const rzp = new Razorpay(options);
       rzp.open();
     } catch (error) {
-      toast.error(error.response?.data?.message || "Payment failed. Please try again.");
+      toast.error(error.response?.data?.message || error.message || "Payment failed. Please try again.");
     }
   };
 

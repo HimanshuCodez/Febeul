@@ -1,3 +1,4 @@
+import ResponsiveImage from './ResponsiveImage';
 import { useState, useEffect, useRef } from "react";
 import {
   Search,
@@ -65,7 +66,7 @@ const UserMenu = ({ isAuthenticated }) => {
 
   return (
     <div className="relative" ref={menuRef}>
-    <Link to={isAuthenticated ? "/profile" : "/auth"}>
+    <Link to={isAuthenticated ? "/profile" : "/auth"} aria-label={isAuthenticated ? 'My profile' : 'Sign in or create an account'}>
         <User className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white" />
  </Link>
       {isOpen && (
@@ -293,7 +294,7 @@ export default function Header() {
                   
                   <div className="christmas-tools flex-1 flex items-center justify-end gap-3 md:gap-5">
                               {isAuthenticated && (
-                                <Link to={"/wishlist"} className="relative">
+                                <Link to={"/wishlist"} className="relative" aria-label="My wishlist">
                                   <Heart className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white" />
                                   {wishlistCount > 0 && (
                                     <span className="absolute -top-1 -right-1 bg-pink-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center">
@@ -303,7 +304,7 @@ export default function Header() {
                                 </Link>
                               )}
                               <UserMenu isAuthenticated={isAuthenticated} />
-                              <Link to={"/cart"} className="relative">
+                              <Link to={"/cart"} className="relative" aria-label="Shopping bag">
                                 <ShoppingBag className="w-6 h-6 text-gray-700 cursor-pointer hover:text-white" />
                                 {cartCount > 0 && (
                                   <span className="absolute -top-1 -right-1 bg-pink-500 text-white rounded-full text-xs w-4 h-4 flex items-center justify-center">
@@ -432,7 +433,7 @@ export default function Header() {
         >
           <div className="p-4 border-b border-gray-200 flex items-center justify-between">
             <h2 className="text-lg font-bold text-gray-800">Menu</h2>
-            <button onClick={() => setIsMenuOpen(false)} className="text-gray-500 hover:text-gray-800">
+            <button aria-label="Close menu" onClick={() => setIsMenuOpen(false)} className="text-gray-500 hover:text-gray-800">
               <X className="h-6 w-6" />
             </button>
           </div>
@@ -458,7 +459,7 @@ export default function Header() {
                             className="flex-shrink-0 w-32 group cursor-pointer"
                           >
                             <div className="relative aspect-[3/4] rounded-lg overflow-hidden shadow-sm">
-                              <img 
+                              <ResponsiveImage width={128} height={172} imageWidth={256} sizes="128px"
                                 src={product.variations?.[0]?.images?.[0]} 
                                 alt={product.name} 
                                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"

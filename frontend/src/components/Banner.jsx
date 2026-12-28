@@ -1,3 +1,4 @@
+import ResponsiveImage from './ResponsiveImage';
 import React, { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
@@ -79,7 +80,7 @@ const StylesSection = () => {
   return (
     <section aria-label="Style categories" className="relative grid grid-cols-1 overflow-hidden bg-gradient-to-b from-black via-pink-300 to-black text-white text-center">
       {backgroundImage && (
-        <img src={backgroundImage} alt="" className="col-start-1 row-start-1 self-center block w-full h-auto" />
+        <ResponsiveImage src={backgroundImage} alt="" className="col-start-1 row-start-1 self-center block w-full h-auto" />
       )}
 
       {/* The shared grid row fits both the full artwork and the pills without cropping either. */}

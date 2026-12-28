@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { createElement } from 'react';
 import { RiSparklingFill, RiSparklingLine } from "react-icons/ri";
 import { PiStarFourFill, PiFlowerLotusBold } from "react-icons/pi";
 import { HiSparkles } from "react-icons/hi2";
@@ -19,32 +19,17 @@ const VW = 520;
 const VH = 140;
 
 export default function FebeulLoader() {
-  const [fill, setFill] = useState(0);
-  const raf = useRef(null);
-  const start = useRef(null);
-  const DURATION = 4000;
-
-  useEffect(() => {
-    const animate = (ts) => {
-      if (!start.current) start.current = ts;
-      const elapsed = (ts - start.current) % DURATION;
-      setFill((elapsed / DURATION) * 100);
-      raf.current = requestAnimationFrame(animate);
-    };
-    raf.current = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(raf.current);
-  }, []);
-
-  const pct = Math.min(fill, 100);
-  // y position of fill (from bottom): at 0% fillY=VH, at 100% fillY=0
-  const fillY = VH - (VH * pct) / 100;
-  // wave amplitude
+  const pct = 100;
+  const fillY = 0;
   const waveH = 10;
 
   return (
     <>
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,700;1,400&family=Raleway:wght@200;300&display=swap');
+
+        @keyframes loaderFill { from { transform: translateY(140px); } to { transform: translateY(0); } }
+        .loader-liquid { animation: loaderFill 4s linear infinite; }
+        @media (prefers-reduced-motion: reduce) { .loader-liquid, .wave-anim, .floater, .bloom, .outline-text { animation: none !important; } }
 
         @keyframes floatUp {
           0%   { transform: translateY(0) rotate(-12deg) scale(0.7); opacity: 0; }
@@ -105,7 +90,7 @@ export default function FebeulLoader() {
             className="floater absolute bottom-6 pointer-events-none"
             style={{ left, animationDuration: `${dur}s`, animationDelay: `${delay}s`, color: "#f9aeaf" }}
           >
-            <Icon size={size} />
+            {createElement(Icon, { size })}
           </div>
         ))}
 
@@ -161,7 +146,7 @@ export default function FebeulLoader() {
               </text>
 
               {/* ── LIQUID FILL clipped to letters ── */}
-              <g clipPath="url(#text-clip)">
+              <g clipPath="url(#text-clip)"><g className="loader-liquid">
                 {/* solid fill rect rising from bottom */}
                 <rect
                   x="0"
@@ -215,7 +200,7 @@ export default function FebeulLoader() {
                     </text>
                   ) : null
                 )}
-              </g>
+              </g></g>
             </svg>
           </div>
 
@@ -231,7 +216,7 @@ export default function FebeulLoader() {
               minWidth: 44,
               textAlign: "center",
             }}>
-              {Math.round(pct)}%
+              Loading?
             </span>
             <div style={{ flex: 1, height: 1, background: "#f9aeaf", opacity: 0.35 }} />
           </div>

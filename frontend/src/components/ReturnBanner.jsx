@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import useAuthStore from "../store/authStore";
+import ResponsiveImage from './ResponsiveImage';
 
 const SYSTEM_FONTS = ['Arial', 'Verdana', 'Times New Roman', 'Georgia', 'Courier New', 'system-ui'];
 
@@ -9,7 +10,7 @@ export default function InfoBar() {
   const [infoBar, setInfoBar] = useState({
     backgroundColor: "#F4B8BE",
     shippingTitle: "Free shipping",
-    qrImage: "/qramazon.jpeg",
+    qrImage: "",
     qrTitle: "Scan & Shop",
     qrSubtitle: "Available on Amazon",
     returnTitle: "FREE RETURN",
@@ -86,11 +87,12 @@ export default function InfoBar() {
         <div className="h-8 w-px shrink-0" style={{ backgroundColor: textColor }} />
 
         <div className="flex min-w-max items-center gap-3 whitespace-nowrap">
-          <img
-            src={infoBar.qrImage || "/qramazon.jpeg"}
+          {infoBar.qrImage && infoBar.qrImage !== '/qramazon.jpeg' && <ResponsiveImage
+            src={infoBar.qrImage}
             alt="QR Code"
+            width={48} height={48} imageWidth={160} sizes="48px"
             className="h-10 w-10 shrink-0 object-contain sm:h-12 sm:w-12"
-          />
+          />}
 
           <div>
             <div className="text-sm font-semibold sm:text-base md:text-lg">

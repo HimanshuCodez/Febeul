@@ -1,6 +1,7 @@
 // Run before the body is parsed so the public HTML does not flash before React.
 // Without JavaScript the normal, readable public document remains visible.
 (() => {
+  if (document.documentElement.classList.contains('storefront-ready')) return;
   document.documentElement.classList.add('storefront-booting');
   let deadline;
   const finish = () => {

@@ -1,6 +1,26 @@
 /* global process */
 import { needsSeoCatalog, publicCatalog, resolveSeoPage, sitemapUrls, STOREFRONT_ORIGIN } from '../../shared/storefrontSeo.js';
 import { renderDocument, renderSitemap, robotsText } from './render.js';
+import { publicStorefrontBootstrap } from '../../shared/storefrontBootstrap.js';
+
+export function createBootstrapLoader({ fetcher = fetch, backend = process.env.VITE_BACKEND_URL || 'https://febeul-gmqe.onrender.com', now = Date.now } = {}) {
+    let cached, loadedAt = 0, pending;
+    const stale = () => cached && now() - loadedAt < 300000 ? cached : null;
+    return async () => {
+        if (cached && now() - loadedAt < 60000) return cached;
+        if (pending) return pending;
+        pending = (async () => {
+            try {
+                const response = await fetcher(`${backend.replace(/\/$/, '')}/api/cms/storefront_bootstrap`, { signal: AbortSignal.timeout(4000) });
+                if (!response.ok) return stale();
+                const data = await response.json();
+                if (!data.success || !data.content) return stale();
+                cached = publicStorefrontBootstrap(data.content); loadedAt = now(); return cached;
+            } catch { return stale(); }
+        })().finally(() => { pending = undefined; });
+        return pending;
+    };
+}
 
 export function createCatalogLoader({ fetcher = fetch, backend = process.env.VITE_BACKEND_URL || 'https://febeul-gmqe.onrender.com', now = Date.now } = {}) {
     let cached, loadedAt = 0, pending;
@@ -23,7 +43,7 @@ export function createCatalogLoader({ fetcher = fetch, backend = process.env.VIT
     };
 }
 
-export function createSeoHandler({ loadCatalog = createCatalogLoader(), loadTemplate, preview = process.env.VERCEL_ENV === 'preview' } = {}) {
+export function createSeoHandler({ loadCatalog = createCatalogLoader(), loadBootstrap = async () => null, loadTemplate, preview = process.env.VERCEL_ENV === 'preview' } = {}) {
     if (typeof loadTemplate !== 'function') throw new TypeError('The storefront HTML template must be provided at build time.');
     return async (req, res) => {
         if (!['GET', 'HEAD'].includes(req.method)) { res.setHeader('Allow', 'GET, HEAD'); res.statusCode = 405; return res.end(); }
@@ -33,6 +53,7 @@ export function createSeoHandler({ loadCatalog = createCatalogLoader(), loadTemp
         incoming.searchParams.delete('seo_path'); incoming.pathname = route;
         if (route === '/robots.txt') { res.setHeader('Content-Type', 'text/plain; charset=utf-8'); return res.end(req.method === 'HEAD' ? '' : robotsText); }
         try {
+            const bootstrap = route === '/' ? Promise.resolve().then(loadBootstrap).catch(() => null) : Promise.resolve(null);
             let catalog = [], catalogUnavailable = false;
             if (needsSeoCatalog(route) || route === '/sitemap.xml') {
                 try { catalog = await loadCatalog(); }
@@ -55,7 +76,7 @@ export function createSeoHandler({ loadCatalog = createCatalogLoader(), loadTemp
             // The HTML contains public catalog data only, independent of cookies or user agent.
             res.setHeader('Cache-Control', page.type === 'private' || preview ? 'private, no-store' : 'public, max-age=0, s-maxage=60, stale-while-revalidate=300');
             if (!page.index) res.setHeader('X-Robots-Tag', 'noindex, follow');
-            const html = renderDocument(await loadTemplate(), page, needsSeoCatalog(route) && !catalogUnavailable ? catalog : null);
+            const html = renderDocument(await loadTemplate(), page, needsSeoCatalog(route) && !catalogUnavailable ? catalog : null, await bootstrap);
             return res.end(req.method === 'HEAD' ? '' : html);
         } catch {
             res.statusCode = 503; res.setHeader('Retry-After', '60'); res.setHeader('Cache-Control', 'no-store');

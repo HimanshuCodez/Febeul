@@ -35,7 +35,7 @@ const Footer = () => {
           
           {/* Brand + Contact Info */}
           <div className="lg:col-span-1 space-y-6 text-center lg:text-left">
-            <img
+            <img loading="lazy" decoding="async"
               src="/removebgLogo.png"   /* <-- replace with: /logo.png or actual path */
               alt="Febeul Logo"
               className="w-44 mx-auto sm:mx-0"
@@ -65,7 +65,7 @@ const Footer = () => {
             </p>
             {/* Payment Gateway Logos */}
             <div className="mt-5 flex items-center justify-center sm:justify-start">
-              <img
+              <img loading="lazy" decoding="async"
                 src="/payment_methods.png"
                 alt="Secure payments: UPI, Cards, Net Banking, Cash on Delivery"
                 className="w-full max-w-xs object-contain"
@@ -77,9 +77,9 @@ const Footer = () => {
           <div className="lg:col-span-3 grid grid-cols-2 sm:grid-cols-3 gap-8">
             {/* Quick Links */}
             <div className="text-center sm:text-left">
-              <h3 className="text-white font-semibold mb-4 uppercase text-sm">
+              <h2 className="text-white font-semibold mb-4 uppercase text-sm">
                 QUICK LINKS
-              </h3>
+              </h2>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/" className="hover:text-white">Home</Link></li>
                 
@@ -93,9 +93,9 @@ const Footer = () => {
 
             {/* Support */}
             <div className="text-center sm:text-left">
-              <h3 className="text-white font-semibold mb-4 uppercase text-sm">
+              <h2 className="text-white font-semibold mb-4 uppercase text-sm">
                 SUPPORT
-              </h3>
+              </h2>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/Profile" state={{ activeTab: "orders" }} className="hover:text-white">My Orders</Link></li>
                 <li><Link to="/guides/nightwear-size-guide" className="hover:text-white">Nightwear size guide</Link></li>
@@ -111,9 +111,9 @@ const Footer = () => {
 
             {/* Policies + Account */}
             <div className="text-center sm:text-left col-span-2 sm:col-span-1">
-              <h3 className="text-white font-semibold mb-4 uppercase text-sm">
+              <h2 className="text-white font-semibold mb-4 uppercase text-sm">
                 Policies
-              </h3>
+              </h2>
               <ul className="space-y-2 text-sm mb-6">
                 <li><button type="button" onClick={analytics.openSettings} className="hover:text-white underline underline-offset-2">Cookie settings</button></li>
                 <li><Link to="/ReviewRating" target="_blank" rel="noopener noreferrer" className="hover:text-white">Review & Rating</Link></li>
@@ -137,7 +137,7 @@ const Footer = () => {
         <div className="border-t border-gray-800 my-6"></div>
 
         {/* Bottom Bar */}
-        <div className="flex flex-col md:flex-row items-center justify-between text-sm text-gray-500 gap-4">
+        <div className="flex flex-col md:flex-row items-center justify-between text-sm text-gray-400 gap-4">
           <p>© {new Date().getFullYear()} Febeul.com. All Rights Reserved</p>
 
           <SocialLinks placement="footer" className="flex-wrap justify-center gap-2 text-gray-400" />

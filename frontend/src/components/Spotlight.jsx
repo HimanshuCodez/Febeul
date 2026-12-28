@@ -1,3 +1,4 @@
+import ResponsiveImage from './ResponsiveImage';
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import { useState, useEffect } from "react";
@@ -80,9 +81,9 @@ export default function Spotlight() {
               className="flex flex-col items-center"
             >
               <div className="w-28 h-28 sm:w-44 sm:h-44 rounded-full overflow-hidden border-2 border-pink-200 shadow-md">
-                <img
+                <ResponsiveImage
                   src={c.image || c.img}
-                  alt={c.label}
+                  alt="" width={160} height={160} imageWidth={320} sizes="(max-width: 767px) 96px, 160px"
                   className="w-full h-full object-cover"
                 />
               </div>

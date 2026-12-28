@@ -1,3 +1,4 @@
+import ResponsiveImage from './ResponsiveImage';
 import React, { useState, useEffect } from "react";
 import axios from "axios";
 import { Link } from "react-router-dom";
@@ -66,7 +67,7 @@ export default function DiscountBanner() {
       }}
     >
       {backgroundImage && (
-        <img
+        <ResponsiveImage
           src={backgroundImage}
           alt=""
           className="absolute inset-0 w-full h-full object-cover"
@@ -85,10 +86,8 @@ export default function DiscountBanner() {
         </p>
 
         {/* Button */}
-        <Link to="/luxe">
-          <button className="mt-6 bg-[#c8240b] text-white text-lg font-bold px-8 py-3 rounded-full shadow">
+        <Link to="/luxe" className="inline-block mt-6 bg-[#c8240b] text-white text-lg font-bold px-8 py-3 rounded-full shadow">
             {promoContent.buttonText}
-          </button>
         </Link>
       </div>
     </section>

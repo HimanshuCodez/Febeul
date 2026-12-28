@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import axios from 'axios';
 import { DEFAULT_STOREFRONT_THEME, isStorefrontTheme, resolveStorefrontTheme } from '../../../shared/storefrontTheme.js';
+import { bootstrapContent } from '../utils/storefrontBootstrap';
 
 const cacheKey = 'febeul.storefront-theme';
 const initialTheme = () => {
+  if (bootstrapContent('themeSettings')) return resolveStorefrontTheme(bootstrapContent('themeSettings'));
   try { return resolveStorefrontTheme(JSON.parse(localStorage.getItem(cacheKey))); }
   catch { return { ...DEFAULT_STOREFRONT_THEME }; }
 };

@@ -1,0 +1,116 @@
+{
+  "note": "Controlled local production-build audits use the same saved public API responses and real ImageKit assets. They do not replace a post-deployment live PageSpeed run or field data.",
+  "reports": [
+    {
+      "name": "live-before",
+      "checkedAt": "2026-12-28T03:22:11.062Z",
+      "lighthouseVersion": "13.9.1",
+      "scores": {
+        "performance": 42,
+        "accessibility": 82,
+        "best-practices": 73,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 2196.919,
+          "display": "2.2 s"
+        },
+        "largest-contentful-paint": {
+          "value": 10091.797749999994,
+          "display": "10.1 s"
+        },
+        "total-blocking-time": {
+          "value": 1192.2999999999993,
+          "display": "1,190 ms"
+        },
+        "cumulative-layout-shift": {
+          "value": 0.04358315285990501,
+          "display": "0.044"
+        },
+        "speed-index": {
+          "value": 7320.218659002299,
+          "display": "7.3 s"
+        },
+        "total-byte-weight": {
+          "value": 11701725,
+          "display": "Total size was 11,427 KiB"
+        }
+      }
+    },
+    {
+      "name": "local-before",
+      "checkedAt": "2026-12-28T03:28:17.641Z",
+      "lighthouseVersion": "13.9.1",
+      "scores": {
+        "performance": 43,
+        "accessibility": 82,
+        "best-practices": 73,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 1775.426,
+          "display": "1.8 s"
+        },
+        "largest-contentful-paint": {
+          "value": 9988.116999999995,
+          "display": "10.0 s"
+        },
+        "total-blocking-time": {
+          "value": 1855.9999999999982,
+          "display": "1,860 ms"
+        },
+        "cumulative-layout-shift": {
+          "value": 0.02568233550460707,
+          "display": "0.026"
+        },
+        "speed-index": {
+          "value": 4775.45695917768,
+          "display": "4.8 s"
+        },
+        "total-byte-weight": {
+          "value": 11248559,
+          "display": "Total size was 10,985 KiB"
+        }
+      }
+    },
+    {
+      "name": "local-after-deferred",
+      "checkedAt": "2026-12-28T03:48:46.441Z",
+      "lighthouseVersion": "13.9.1",
+      "scores": {
+        "performance": 80,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 965.6080000000002,
+          "display": "1.0 s"
+        },
+        "largest-contentful-paint": {
+          "value": 4380.6225,
+          "display": "4.4 s"
+        },
+        "total-blocking-time": {
+          "value": 198.50000000000023,
+          "display": "200 ms"
+        },
+        "cumulative-layout-shift": {
+          "value": 0.0813254739450807,
+          "display": "0.081"
+        },
+        "speed-index": {
+          "value": 2733.9789613373823,
+          "display": "2.7 s"
+        },
+        "total-byte-weight": {
+          "value": 668084,
+          "display": "Total size was 652 KiB"
+        }
+      }
+    }
+  ]
+}

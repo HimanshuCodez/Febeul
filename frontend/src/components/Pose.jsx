@@ -1,3 +1,4 @@
+import ResponsiveImage from './ResponsiveImage';
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
@@ -44,7 +45,7 @@ export default function LingerieRobeSection() {
   const source = (isMobile
     ? (poseData.mobile || poseData.desktop)
     : (poseData.desktop || poseData.mobile)) || "/redHome.png";
-  const media = <img src={source} alt="Lingerie Robe" className="block w-full h-auto" />;
+  const media = <ResponsiveImage src={source} alt="Lingerie Robe" className="block w-full h-auto" />;
 
   return (
     <section aria-label="Pose collection" className="w-full bg-white">

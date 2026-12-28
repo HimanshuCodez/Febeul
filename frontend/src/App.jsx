@@ -1,5 +1,5 @@
 // App.jsx
-import React, { useState, useEffect, useLayoutEffect } from "react";
+import React, { lazy, Suspense, useState, useEffect, useLayoutEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -11,40 +11,40 @@ import axios from "axios";
 import useAuthStore from "./store/authStore";
 import Home from "./Pages/Home";
 import "./index.css";
-import Profile from "./Pages/Profile";
-import Wishlist from "./Pages/Wishlist";
-import Cart from "./Pages/Cart";
+const Profile = lazy(() => import('./Pages/Profile'));
+const Wishlist = lazy(() => import('./Pages/Wishlist'));
+const Cart = lazy(() => import('./Pages/Cart'));
 import Address from "./Pages/Address"; // Added import
-import Support from "./Pages/Support";
+const Support = lazy(() => import('./Pages/Support'));
 import Chatbot from "./components/Chatbot";
 import FebeulMembership from "./components/Membership";
-import AuthPage from "./Pages/AuthPage";
-import ProductPage from "./Pages/ProductPage";
-import AllProducts from "./Pages/AllProducts";
-import ForgotPassword from "./Pages/ForgetPass";
-import NewAndNow from "./Pages/NewAndNow";
-import ReviewRating from "./components/FooterItems/ReviewRating";
-import Faq from "./components/FooterItems/Faq";
-import LuxePolicy from "./components/FooterItems/LuxePolicy";
-import DataPrivacy from "./components/FooterItems/DataPrivacy";
-import GrievanceRedressals from "./components/FooterItems/GrievanceRedressals";
-import PaymentPolicy from "./components/FooterItems/PaymentPolicy";
-import ReturnRefund from "./components/FooterItems/ReturnRefund";
-import TermsConditions from "./components/FooterItems/TermsConditions";
-import GiftWrapPolicy from "./components/FooterItems/GiftWrapPolicy";
-import DynamicPolicy from "./components/FooterItems/DynamicPolicy";
-import GiftWrapSelector from "./Pages/GiftWrap";
+const AuthPage = lazy(() => import('./Pages/AuthPage'));
+const ProductPage = lazy(() => import('./Pages/ProductPage'));
+const AllProducts = lazy(() => import('./Pages/AllProducts'));
+const ForgotPassword = lazy(() => import('./Pages/ForgetPass'));
+const NewAndNow = lazy(() => import('./Pages/NewAndNow'));
+const ReviewRating = lazy(() => import('./components/FooterItems/ReviewRating'));
+const Faq = lazy(() => import('./components/FooterItems/Faq'));
+const LuxePolicy = lazy(() => import('./components/FooterItems/LuxePolicy'));
+const DataPrivacy = lazy(() => import('./components/FooterItems/DataPrivacy'));
+const GrievanceRedressals = lazy(() => import('./components/FooterItems/GrievanceRedressals'));
+const PaymentPolicy = lazy(() => import('./components/FooterItems/PaymentPolicy'));
+const ReturnRefund = lazy(() => import('./components/FooterItems/ReturnRefund'));
+const TermsConditions = lazy(() => import('./components/FooterItems/TermsConditions'));
+const GiftWrapPolicy = lazy(() => import('./components/FooterItems/GiftWrapPolicy'));
+const DynamicPolicy = lazy(() => import('./components/FooterItems/DynamicPolicy'));
+const GiftWrapSelector = lazy(() => import('./Pages/GiftWrap'));
 import Footer from "./components/Footer";
 import Header from "./components/Navbar";
-import LuxePage from "./Pages/Luxe";
-import Bestseller from "./Pages/BestSeller";
+const LuxePage = lazy(() => import('./Pages/Luxe'));
+const Bestseller = lazy(() => import('./Pages/BestSeller'));
 
-import CheckoutPage from "./Pages/Checkout";
-import MyOrders from "./Pages/MyOrders"; // Import MyOrders component
-import OrderDetailPage from "./Pages/OrderDetail"; // Import OrderDetailPage
+const CheckoutPage = lazy(() => import('./Pages/Checkout'));
+const MyOrders = lazy(() => import('./Pages/MyOrders'));
+const OrderDetailPage = lazy(() => import('./Pages/OrderDetail'));
 import { Toaster } from "react-hot-toast";
-import MaintenancePage from "./Pages/Maintenance";
-import BlockedPage from "./Pages/Blocked";
+const MaintenancePage = lazy(() => import('./Pages/Maintenance'));
+const BlockedPage = lazy(() => import('./Pages/Blocked'));
 import SwipingMessages from "./components/SwippingMsgs";
 import FebeulLoader from "./components/Loader";
 import ScrollToTop from "./components/ScrollToTop";
@@ -56,16 +56,22 @@ import { storefrontThemeStyle } from '../../shared/storefrontTheme.js';
 import NotificationCenter, { AutomaticNotificationPermission } from './components/NotificationCenter';
 import { SeoCatalogProvider } from './seo/catalog';
 import SeoManager from './seo/SeoManager';
-import SatinCollection from './Pages/SatinCollection';
-import ShoppingGuide from './Pages/ShoppingGuide';
+import { bootstrapContent } from './utils/storefrontBootstrap';
+const SatinCollection = lazy(() => import('./Pages/SatinCollection'));
+const ShoppingGuide = lazy(() => import('./Pages/ShoppingGuide'));
 
 const AppContent = () => {
   const location = useLocation();
   const activeTheme = useThemeStore(state => state.activeTheme);
-  const { user, token } = useAuthStore();
-  const [isMaintenanceMode, setIsMaintenanceMode] = useState(false);
-  const [typographySettings, setTypographySettings] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const user = useAuthStore(state => state.user);
+  const token = useAuthStore(state => state.token);
+  const [isMaintenanceMode, setIsMaintenanceMode] = useState(() => bootstrapContent('settings')?.maintenanceMode === true);
+  const [isLoading, setIsLoading] = useState(() => !bootstrapContent('settings'));
+
+  useLayoutEffect(() => {
+    const settings = bootstrapContent('typographySettings');
+    if (settings && Object.keys(settings).length) applyTypography(settings);
+  }, []);
 
   useEffect(() => {
     let handleResize;
@@ -83,7 +89,6 @@ const AppContent = () => {
 
         if (typographyRes.data.success && typographyRes.data.content) {
           const settings = typographyRes.data.content;
-          setTypographySettings(settings);
           applyTypography(settings);
           
           // Add resize listener for responsive font sizing
@@ -193,7 +198,7 @@ const AppContent = () => {
       <Toaster />
       {showHeaderFooter && <SwipingMessages className={activeTheme !== 'none' ? 'mobile-only seasonal-mobile-message' : 'mobile-only'} showSocials={false}/>}
       {showHeaderFooter && <Header />}
-      <Routes>
+      <Suspense fallback={<FebeulLoader />}><Routes>
         {/* Default route - Home */}
         <Route path="/" element={<Home />} />
         <Route path="/profile" element={<Profile />} />
@@ -244,7 +249,7 @@ const AppContent = () => {
         {/* Other routes */}
         {/* Catch-all (404) */}
         <Route path="*" element={<h2>404 Page Not Found</h2>} />
-      </Routes>
+      </Routes></Suspense>
       <Chatbot />
       {showHeaderFooter && <BackToTop />}
       {location.pathname !== "/" && <FebeulMembership />}
@@ -255,6 +260,9 @@ const AppContent = () => {
 
 const App = () => {
   useLayoutEffect(() => {
+    document.documentElement.classList.remove('storefront-booting');
+    document.documentElement.classList.add('storefront-ready');
+    document.getElementById('storefront-boot-loader')?.remove();
     window.dispatchEvent(new Event('febeul:mounted'));
   }, []);
   return (

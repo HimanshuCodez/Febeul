@@ -1,3 +1,6 @@
+import ResponsiveImage from './ResponsiveImage';
+import useViewport from '../hooks/useViewport';
+import { readableColor } from '../../../shared/readableColors.js';
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import axios from "axios";
@@ -30,10 +33,21 @@ const BlackBanner = () => {
   const railResumeTimeoutRef = useRef(null);
   const mobileRailRef = useRef(null);
   const videoRef = useRef(null);
+  const [sectionRef, inViewport] = useViewport();
+  const [mediaRequested, setMediaRequested] = useState(false);
+  const resumeVideo = useRef(true);
   const navigate = useNavigate();
   const location = useLocation();
   const { user, token, isAuthenticated, fetchCartCount } = useAuthStore();
   const isLuxeMember = user?.isLuxeMember;
+
+  useEffect(() => { if (inViewport) setMediaRequested(true); }, [inViewport]);
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    if (!inViewport) { resumeVideo.current = !video.paused; video.pause(); }
+    else if (resumeVideo.current) video.play().catch(() => {});
+  }, [inViewport]);
 
   useEffect(() => {
     const fetchBanner = async () => {
@@ -125,10 +139,10 @@ const BlackBanner = () => {
   useEffect(() => {
     if (sideProducts.length === 0) return undefined;
     const interval = window.setInterval(() => {
-      if (!railPausedRef.current) scrollRailVertical(1);
+      if (inViewport && !document.hidden && !railPausedRef.current) scrollRailVertical(1);
     }, 3000);
     return () => window.clearInterval(interval);
-  }, [sideProducts.length, scrollRailVertical]);
+  }, [sideProducts.length, scrollRailVertical, inViewport]);
 
   const pauseRailTemporarily = () => {
     railPausedRef.current = true;
@@ -169,9 +183,9 @@ const BlackBanner = () => {
 
   useEffect(() => {
     if (sideProducts.length === 0) return undefined;
-    const interval = window.setInterval(() => scrollMobileRailAuto(1), 2500);
+    const interval = window.setInterval(() => { if (inViewport && !document.hidden) scrollMobileRailAuto(1); }, 2500);
     return () => window.clearInterval(interval);
-  }, [sideProducts.length, scrollMobileRailAuto]);
+  }, [sideProducts.length, scrollMobileRailAuto, inViewport]);
 
   const handleProductClick = (e, product) => {
     if (product.isLuxePrive && !isLuxeMember) {
@@ -217,7 +231,7 @@ const BlackBanner = () => {
 
   if (loading) {
     return (
-      <section className="relative w-full h-[90vh] sm:h-screen bg-gray-950 flex items-center justify-center">
+      <section ref={sectionRef} className="relative w-full h-[90vh] sm:h-screen bg-gray-950 flex items-center justify-center">
         <div className="w-10 h-10 border-4 border-purple-300 border-t-purple-600 rounded-full animate-spin"></div>
       </section>
     );
@@ -226,6 +240,9 @@ const BlackBanner = () => {
   if (shows.length === 0) return null;
 
   const activeShow = shows[activeIndex] || shows[0];
+  const readableText = readableColor(textColor, backgroundColor);
+  const mobileRailText = readableColor(productRailTextColor, backgroundColor);
+  const desktopRailText = readableColor(productRailTextColor, '#ffffff');
   const youtubeId = isMobile
     ? extractYoutubeId(activeShow.mobileYoutubeLink) || extractYoutubeId(activeShow.desktopYoutubeLink)
     : extractYoutubeId(activeShow.desktopYoutubeLink) || extractYoutubeId(activeShow.mobileYoutubeLink);
@@ -247,10 +264,10 @@ const BlackBanner = () => {
           className={`block relative ${isLuxeLocked ? 'cursor-not-allowed' : ''}`}
         >
           <div className="w-full aspect-square bg-gray-100">
-            {image && <img src={image} alt={product.name} className="w-full h-full object-cover" />}
+            {image && <ResponsiveImage width={160} height={160} imageWidth={320} sizes="130px" src={image} alt={product.name} className="w-full h-full object-cover" />}
           </div>
           {product.isLuxePrive && (
-            <img src="/luxeprive.png" alt="Luxe" className="absolute bottom-1 left-1 w-6 h-6 object-contain drop-shadow" />
+            <ResponsiveImage width={160} height={160} imageWidth={320} sizes="130px" src="/luxeprive.png" alt="Luxe" className="absolute bottom-1 left-1 w-6 h-6 object-contain drop-shadow" />
           )}
         </Link>
         <div className="p-2 flex flex-col gap-1 flex-1">
@@ -258,12 +275,12 @@ const BlackBanner = () => {
             to={isLuxeLocked ? '#' : `/product/${product._id}`}
             onClick={(e) => handleProductClick(e, product)}
             className={`text-[11px] line-clamp-2 leading-tight h-7 ${isLuxeLocked ? 'cursor-not-allowed' : ''}`}
-            style={{ color: productRailTextColor }}
+            style={{ color: desktopRailText }}
           >
             {product.name}
           </Link>
           <div className="flex items-baseline gap-1">
-            <span className="text-sm font-bold" style={{ color: productRailTextColor }}>₹{size?.price?.toLocaleString("en-IN") ?? "--"}</span>
+            <span className="text-sm font-bold" style={{ color: desktopRailText }}>₹{size?.price?.toLocaleString("en-IN") ?? "--"}</span>
             {size?.mrp > size?.price && (
               <span className="text-[10px] text-gray-400 line-through">₹{size.mrp.toLocaleString("en-IN")}</span>
             )}
@@ -292,14 +309,14 @@ const BlackBanner = () => {
         className={`flex-shrink-0 w-[76px] flex flex-col items-center gap-1 text-center ${isLuxeLocked ? 'cursor-not-allowed' : ''}`}
       >
         <div className="relative w-[76px] h-[76px] rounded-lg overflow-hidden bg-gray-800 border border-white/10">
-          {image && <img src={image} alt={product.name} className="w-full h-full object-cover" />}
+          {image && <ResponsiveImage width={160} height={160} imageWidth={320} sizes="130px" src={image} alt={product.name} className="w-full h-full object-cover" />}
           {product.isLuxePrive && (
-            <img src="/luxeprive.png" alt="Luxe" className="absolute bottom-1 left-1 w-5 h-5 object-contain drop-shadow" />
+            <ResponsiveImage width={160} height={160} imageWidth={320} sizes="130px" src="/luxeprive.png" alt="Luxe" className="absolute bottom-1 left-1 w-5 h-5 object-contain drop-shadow" />
           )}
         </div>
-        <p className="text-[10px] line-clamp-1 leading-tight w-full" style={{ color: productRailTextColor }}>{product.name}</p>
+        <p className="text-[10px] line-clamp-1 leading-tight w-full" style={{ color: mobileRailText }}>{product.name}</p>
         <div className="flex w-full flex-col items-center gap-0.5 leading-tight">
-          <span className="text-[10px] font-bold whitespace-nowrap" style={{ color: productRailTextColor }}>₹{size?.price?.toLocaleString("en-IN") ?? "--"}</span>
+          <span className="text-[10px] font-bold whitespace-nowrap" style={{ color: mobileRailText }}>₹{size?.price?.toLocaleString("en-IN") ?? "--"}</span>
           {size?.mrp > size?.price && (
             <span className="text-[9px] text-gray-400 line-through whitespace-nowrap" aria-label={`MRP ₹${size.mrp.toLocaleString("en-IN")}`}>₹{size.mrp.toLocaleString("en-IN")}</span>
           )}
@@ -310,7 +327,7 @@ const BlackBanner = () => {
   };
 
   return (
-    <section className="relative w-full text-white" style={{ backgroundColor }}>
+    <section ref={sectionRef} className="relative w-full text-white" style={{ backgroundColor }}>
       <div className="w-full max-w-[1400px] mx-auto grid grid-cols-1 md:grid-cols-[150px_1fr] lg:grid-cols-[170px_1fr_280px] gap-0 md:gap-3 lg:gap-4 px-0 md:px-4 py-0 md:py-4">
         {/* Left rail: scrollable product recommendations */}
         <div className="hidden md:flex flex-col items-center gap-2 py-2">
@@ -348,10 +365,10 @@ const BlackBanner = () => {
               Live Now
             </span>
             {youtubeId ? (
-              <iframe
+              mediaRequested && <iframe
                 key={youtubeId}
                 className="absolute inset-0 w-full h-full"
-                src={`https://www.youtube.com/embed/${youtubeId}?autoplay=1&mute=1&loop=1&playlist=${youtubeId}&playsinline=1&controls=1`}
+                src={`https://www.youtube-nocookie.com/embed/${youtubeId}?autoplay=1&mute=1&loop=1&playlist=${youtubeId}&playsinline=1&controls=1`}
                 title={activeShow.title || "Live shopping video"}
                 allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
                 allowFullScreen
@@ -362,14 +379,16 @@ const BlackBanner = () => {
                 ref={videoRef}
                 key={mediaSrc}
                 className="absolute inset-0 w-full h-full object-cover"
-                src={mediaSrc}
-                autoPlay
+                src={mediaRequested ? mediaSrc : undefined}
+                preload="none"
+                aria-label={activeShow.title || 'Featured product video'}
+                autoPlay={inViewport}
                 muted
                 loop
                 playsInline
                 controls
                 controlsList="nodownload"
-                onLoadedData={(e) => { e.currentTarget.play().catch(() => {}); }}
+                onLoadedData={(e) => { if (inViewport) e.currentTarget.play().catch(() => {}); }}
               />
             )}
           </div>
@@ -378,7 +397,7 @@ const BlackBanner = () => {
             <div className="flex items-center justify-between gap-4 px-4 py-4">
               <div className="min-w-0">
                 {activeShow.title && (
-                  <h2 className="text-sm sm:text-base font-semibold truncate" style={{ color: textColor }}>{activeShow.title}</h2>
+                  <h2 className="text-sm sm:text-base font-semibold truncate" style={{ color: readableText }}>{activeShow.title}</h2>
                 )}
                 {activeShow.subtitle && (
                   <p className="text-xs text-gray-400 mt-0.5">{activeShow.subtitle}</p>
@@ -405,9 +424,9 @@ const BlackBanner = () => {
                   className="flex-shrink-0 w-28 text-left"
                 >
                   <div className="w-28 aspect-video rounded-lg overflow-hidden bg-gray-800 border border-white/10">
-                    {show.thumbnail && <img src={show.thumbnail} alt={show.title} className="w-full h-full object-cover" />}
+                    {show.thumbnail && <ResponsiveImage width={160} height={160} imageWidth={320} sizes="130px" src={show.thumbnail} alt={show.title} className="w-full h-full object-cover" />}
                   </div>
-                  <p className="text-[11px] mt-1 line-clamp-2 leading-tight" style={{ color: textColor }}>{show.title}</p>
+                  <p className="text-[11px] mt-1 line-clamp-2 leading-tight" style={{ color: readableText }}>{show.title}</p>
                 </button>
               ))}
             </div>
@@ -416,7 +435,7 @@ const BlackBanner = () => {
           {/* Mobile-only shoppable product rail, sliding horizontally */}
           {railProducts.length > 0 && (
             <div className="md:hidden px-4 pb-4">
-              <h3 className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: textColor }}>Shop This Look</h3>
+              <h3 className="text-xs font-bold uppercase tracking-wide mb-2" style={{ color: readableText }}>Shop This Look</h3>
               <div
                 ref={mobileRailRef}
                 className="flex gap-2.5 overflow-x-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden"
@@ -432,7 +451,7 @@ const BlackBanner = () => {
         {/* Right rail: watch more list */}
         {watchMoreShows.length > 0 && (
           <div className="hidden lg:flex flex-col gap-3 py-2 px-2">
-            <h3 className="text-sm font-bold uppercase tracking-wide" style={{ color: textColor }}>Watch More</h3>
+            <h3 className="text-sm font-bold uppercase tracking-wide" style={{ color: readableText }}>Watch More</h3>
             <div className="flex flex-col gap-3 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden" style={{ maxHeight: "75vh" }}>
               {watchMoreShows.map((show) => (
                 <button
@@ -441,10 +460,10 @@ const BlackBanner = () => {
                   className="flex gap-2 text-left bg-white/5 hover:bg-white/10 transition-colors rounded-lg p-2"
                 >
                   <div className="w-20 aspect-video flex-shrink-0 rounded-md overflow-hidden bg-gray-800">
-                    {show.thumbnail && <img src={show.thumbnail} alt={show.title} className="w-full h-full object-cover" />}
+                    {show.thumbnail && <ResponsiveImage width={160} height={160} imageWidth={320} sizes="130px" src={show.thumbnail} alt={show.title} className="w-full h-full object-cover" />}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-xs font-medium line-clamp-2 leading-tight" style={{ color: textColor }}>{show.title || "Watch now"}</p>
+                    <p className="text-xs font-medium line-clamp-2 leading-tight" style={{ color: readableText }}>{show.title || "Watch now"}</p>
                   </div>
                 </button>
               ))}

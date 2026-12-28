@@ -256,6 +256,7 @@ const Chatbot = () => {
       {/* Floating Chat Button */}
       {!isOpen && (
         <motion.button
+          aria-label="Open support chat"
           onClick={() => setIsOpen(true)}
           whileHover={{ scale: 1.08 }}
           whileTap={{ scale: 0.95 }}
@@ -296,6 +297,7 @@ const Chatbot = () => {
               </div>
               <button
                 onClick={() => setIsOpen(false)}
+                aria-label="Close support chat"
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
               >
                 <X className="w-4 h-4 text-white" />
@@ -407,6 +409,7 @@ const Chatbot = () => {
             <div className="p-3 border-t border-slate-100 bg-white flex items-center">
               <input
                 type="text"
+                aria-label="Message Febeul support"
                 placeholder="Ask about orders, membership, size..."
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
@@ -415,6 +418,7 @@ const Chatbot = () => {
               />
               <button
                 onClick={handleSend}
+                aria-label="Send support message"
                 className="ml-2 w-9 h-9 bg-gradient-to-r from-pink-400 to-pink-500 hover:from-pink-500 hover:to-pink-600 text-white rounded-full flex items-center justify-center shadow-lg transition-all"
               >
                 <Send className="w-4 h-4" />

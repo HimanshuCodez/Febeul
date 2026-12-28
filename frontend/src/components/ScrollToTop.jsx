@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { useLocation, useNavigationType } from 'react-router-dom';
+import { setScrollTarget } from '../utils/scrollSignals';
 
 const storageKey = 'febeul.scroll-positions.v1';
 const limit = 100;
@@ -78,6 +79,7 @@ export default function ScrollToTop() {
     try { anchor = !saved && location.hash ? decodeURIComponent(location.hash.slice(1)) : null; } catch { /* Invalid fragment. */ }
     const apply = () => {
       if (entry.restoring) {
+        setScrollTarget(entry.point.y);
         // Images above the restored viewport still contribute to its final layout.
         for (const image of document.images) {
           if (image.loading === 'lazy' && image.getBoundingClientRect().top + window.scrollY < entry.point.y + window.innerHeight) image.loading = 'eager';
@@ -97,6 +99,7 @@ export default function ScrollToTop() {
     // Retry on layout changes, rather than saving the browser's clamped position.
     if (!anchor && target.x === 0 && target.y === 0) { entry.restoring = false; return; }
     entry.restoring = true;
+    setScrollTarget(entry.point.y);
     const html = document.documentElement;
     const previousAnchor = html.style.overflowAnchor;
     html.style.overflowAnchor = 'none';
@@ -116,7 +119,7 @@ export default function ScrollToTop() {
       window.removeEventListener('resize', schedule);
       html.style.overflowAnchor = previousAnchor;
       entry.restoring = false;
-      if (pending.current === stop) pending.current = null;
+      if (pending.current === stop) { pending.current = null; setScrollTarget(null); }
     };
     const deadline = setTimeout(stop, 30000);
     pending.current = stop;

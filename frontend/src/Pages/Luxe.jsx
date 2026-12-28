@@ -9,6 +9,7 @@ import ProductCard from "../components/ProductCard";
 import Loader from "../components/Loader";
 import { toast } from "react-hot-toast";
 import { resolveLuxeAppearance, luxeAppearanceStyle, luxeFontUrl } from '../../../shared/luxeAppearance.js';
+import { loadRazorpay } from '../utils/razorpay';
 
 const defaultFeatures = [
   { img: "/bus.png", title: "PRIORITY DELIVERY", desc: "Fast-track shipping on every order" },
@@ -215,6 +216,7 @@ export default function FebeulLuxe() {
     };
 
     try {
+      const Razorpay = await loadRazorpay();
       const orderResponse = await axios.post(
         `${import.meta.env.VITE_BACKEND_URL}/api/order/razorpay`,
         {
@@ -286,7 +288,7 @@ export default function FebeulLuxe() {
         },
       };
 
-      const rzp = new window.Razorpay(options);
+      const rzp = new Razorpay(options);
       rzp.open();
     } catch (error) {
       console.error("Payment failed", error);

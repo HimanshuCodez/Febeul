@@ -102,9 +102,10 @@ test('hero follows each image or GIF ratio, swaps mobile artwork and stays align
 
 async function expectSectionMedia(page, name, source, ratio) {
   const section = page.getByRole('region', { name, exact: true });
+  await section.scrollIntoViewIfNeeded();
   const media = section.locator('img');
   await expect(media).toHaveAttribute('src', source);
-  await expect.poll(() => media.evaluate(el => el.naturalWidth > 0)).toBe(true);
+  await expect.poll(() => media.evaluate(el => el.complete && el.naturalWidth > 0 && el.currentSrc === new URL(el.getAttribute('src'), document.baseURI).href)).toBe(true);
   await expect.poll(async () => {
     const bounds = await media.boundingBox();
     return Math.abs(bounds.height - bounds.width / ratio);

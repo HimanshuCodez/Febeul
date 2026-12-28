@@ -1,4 +1,4 @@
-import { GoogleLogin } from '@react-oauth/google';
+import { GoogleLogin, GoogleOAuthProvider } from '@react-oauth/google';
 import { Eye, EyeOff, ArrowLeft, Mail, Lock, User, Phone } from "lucide-react";
 import useAuthStore from "../store/authStore";
 import { useNavigate, useLocation, Link } from "react-router-dom";
@@ -671,5 +671,7 @@ const AuthPage = () => {
   );
 };
 
-export default AuthPage;
+export default function AuthPageWithGoogle() {
+  return <GoogleOAuthProvider clientId={import.meta.env.VITE_GOOGLE_CLIENT_ID}><AuthPage /></GoogleOAuthProvider>;
+}
 

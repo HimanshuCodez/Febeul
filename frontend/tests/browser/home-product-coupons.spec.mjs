@@ -46,11 +46,20 @@ const reelCard = (page, mobile) => mobile
   : reel(page).getByRole('button', { name: 'Add to Cart', exact: true }).locator('..');
 const offers = card => card.getByRole('list', { name: 'Available coupons', exact: true });
 
+async function loadShoppingSections(page) {
+  for (const name of ['Live shopping', 'Trending products', 'Bestselling products']) {
+    await page.getByRole('region', { name, exact: true }).scrollIntoViewIfNeeded();
+    if (name === 'Live shopping') await expect(page.getByRole('heading', { name: 'Reel coupon preview', exact: true })).toBeVisible();
+    else await expect(page.getByRole('heading', { name: product.name, exact: true }).first()).toBeVisible();
+  }
+}
+
 for (const width of [390, 1024]) {
   test(`reel, Best Sellers and Trending show matching coupon codes and conditions at ${width}px`, async ({ page }) => {
     const state = await fixture(page);
     await page.setViewportSize({ width, height: 900 });
     await page.goto(shop);
+    await loadShoppingSections(page);
     for (const card of [reelCard(page, width < 768), productCard(page, 'Trendings'), productCard(page, 'Our Best Seller')]) {
       const list = offers(card);
       await list.scrollIntoViewIfNeeded();
@@ -68,6 +77,7 @@ for (const width of [390, 1024]) {
 test('Best Seller coupon codes follow its selected variation independently of Trending and the reel', async ({ page }) => {
   const state = await fixture(page);
   await page.goto(shop);
+  await loadShoppingSections(page);
   const best = productCard(page, 'Our Best Seller');
   await best.getByRole('button', { name: 'Select Black', exact: true }).click();
   await expect(offers(best).getByText('BLACK20', { exact: true })).toBeVisible();
@@ -81,6 +91,7 @@ test('Best Seller coupon codes follow its selected variation independently of Tr
 test('eligible members receive their Luxe and personal coupons through the authenticated endpoint', async ({ page }) => {
   const state = await fixture(page, { signedIn: true, user: { ...customer, isLuxeMember: true, luxeMembershipExpires: '2099-12-31' } });
   await page.goto(shop);
+  await loadShoppingSections(page);
   for (const card of [reelCard(page, false), productCard(page, 'Trendings'), productCard(page, 'Our Best Seller')]) {
     await expect(offers(card).getByText('LUXE', { exact: true })).toBeVisible();
     await expect(offers(card).getByText('PRIVATE', { exact: true })).toBeVisible();
@@ -93,6 +104,7 @@ test('eligible members receive their Luxe and personal coupons through the authe
 test('logging out removes personal offers immediately while the public request is pending', async ({ page }) => {
   const state = await fixture(page, { signedIn: true });
   await page.goto(shop);
+  await loadShoppingSections(page);
   const best = productCard(page, 'Our Best Seller');
   await expect(offers(best).getByText('PRIVATE', { exact: true })).toBeVisible();
   state.holdPublic = true;

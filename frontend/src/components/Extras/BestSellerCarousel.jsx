@@ -151,7 +151,7 @@ const BestSellerCarousel = () => {
               key={`${product._id}-${index}`}
               className="flex-none w-[calc(50%-8px)] sm:w-[320px] lg:w-[340px] snap-start"
             >
-              <ProductCard product={product} />
+              <ProductCard revealOnScroll={false} product={product} />
             </div>
           ))}
         </div>
