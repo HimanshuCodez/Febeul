@@ -14,7 +14,6 @@ const DynamicPolicy = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    window.scrollTo(0, 0);
     const fetchPolicy = async () => {
       setLoading(true);
       try {

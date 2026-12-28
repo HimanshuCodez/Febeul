@@ -12,7 +12,6 @@ const DataPrivacy = () => {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    window.scrollTo(0, 0);
     const fetchPolicy = async () => {
       try {
         const response = await axios.get(`${backendUrl}/api/policy/DataPrivacy`);

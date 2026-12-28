@@ -190,7 +190,6 @@ const AppContent = () => {
 
   return (
     <div data-storefront-theme={activeTheme} style={storefrontThemeStyle(activeTheme)}>
-      <ScrollToTop />
       <Toaster />
       {showHeaderFooter && <SwipingMessages className={activeTheme !== 'none' ? 'mobile-only seasonal-mobile-message' : 'mobile-only'} showSocials={false}/>}
       {showHeaderFooter && <Header />}
@@ -260,6 +259,7 @@ const App = () => {
   }, []);
   return (
     <Router>
+      <ScrollToTop />
       <SeoCatalogProvider>
         <SeoManager />
         <AffiliateTracking />

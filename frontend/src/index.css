@@ -2,6 +2,8 @@
 @tailwind components;
 @tailwind utilities;
 
+html { scrollbar-gutter: stable; }
+
 :root {
   /* Default values that will be overridden by JS */
   --primary-font: 'Inter', sans-serif;

@@ -121,7 +121,6 @@ const SimilarItems = ({ productId, token, showDesktopNavigation = false }) => {
       return;
     }
     navigate(`/product/${product._id}`);
-    window.scrollTo(0, 0); // Scroll to top
   };
 
   if (error) {
