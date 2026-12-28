@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { backendUrl } from '../App.jsx';
+import PolicyImageEditor from '../components/PolicyImageEditor.jsx';
+import { policyImageError, policyImageSource } from '../../../shared/policyImages.js';
 import {
   FiPlus,
   FiTrash2,
@@ -28,6 +30,10 @@ const PREDEFINED_POLICIES = [
   { id: 'TermsConditions', label: 'Terms & Conditions' },
 ];
 
+const newContentItem = type => type === 'image'
+  ? { type, id: crypto.randomUUID(), src: '', alt: '', caption: '' }
+  : { type, text: '' };
+
 const InsertDivider = ({ onInsert, label }) => (
   <div className="group relative flex items-center justify-center h-4 -my-1">
     <div className="absolute inset-x-0 top-1/2 h-px bg-transparent group-hover:bg-pink-300 transition-all" />
@@ -47,6 +53,7 @@ const PolicyUpdate = ({ token }) => {
   const [pageTitle, setPageTitle] = useState('');
   const [sections, setSections] = useState([]); // [{ title: '', content: [{ type: 'paragraph', text: '' }] }]
   const [loading, setLoading] = useState(false);
+  const [imageUploads, setImageUploads] = useState(0);
   const [showStaffModal, setShowStaffModal] = useState(false);
   const [selectedStaff, setSelectedStaff] = useState(null);
   const [collapsedSections, setCollapsedSections] = useState({});
@@ -118,7 +125,7 @@ const PolicyUpdate = ({ token }) => {
       const response = await axios.get(`${API_BASE_URL}/${name}`);
       setPageTitle(response.data.pageTitle || '');
       const content = response.data.content || [];
-      setSections(content);
+      setSections(content.map(section => ({ ...section, content: (section.content || []).map(item => item.type === 'image' ? { ...item, id: item.id || crypto.randomUUID() } : item) })));
     } catch (err) {
       console.error(`Error fetching policy ${name}:`, err);
       toast.error('Policy not found or error loading. Starting with fresh template.');
@@ -158,15 +165,21 @@ const PolicyUpdate = ({ token }) => {
 
   const addContentItem = (sIndex, type = 'paragraph') => {
     const newSections = [...sections];
-    newSections[sIndex].content.push({ type, text: '' });
+    newSections[sIndex].content.push(newContentItem(type));
     setSections(newSections);
   };
 
   const updateContentItem = (sIndex, cIndex, field, value) => {
     const newSections = [...sections];
     newSections[sIndex].content[cIndex][field] = value;
+    if (field === 'type' && value === 'image' && !newSections[sIndex].content[cIndex].id) newSections[sIndex].content[cIndex].id = crypto.randomUUID();
     setSections(newSections);
   };
+
+  const updateImageItem = (id, patch) => setSections(current => current.map(section => ({
+    ...section, content: section.content.map(item => item.id === id ? { ...item, ...patch } : item),
+  })));
+  const updateUploadCount = change => setImageUploads(current => Math.max(0, current + change));
 
   const removeContentItem = (sIndex, cIndex) => {
     const newSections = [...sections];
@@ -231,7 +244,7 @@ const PolicyUpdate = ({ token }) => {
 
   const insertContentItemAt = (sIndex, index, type = 'paragraph') => {
     const newSections = [...sections];
-    newSections[sIndex].content.splice(index, 0, { type, text: '' });
+    newSections[sIndex].content.splice(index, 0, newContentItem(type));
     setSections(newSections);
   };
 
@@ -403,6 +416,9 @@ const PolicyUpdate = ({ token }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (imageUploads) { toast.error('Wait for the image upload to finish before saving.'); return; }
+    const imageError = policyImageError(sections);
+    if (imageError) { toast.error(imageError); return; }
     if (!selectedPolicyName || !pageTitle) {
       toast.error('Policy name and title are required');
       return;
@@ -423,7 +439,7 @@ const PolicyUpdate = ({ token }) => {
       fetchPoliciesList();
     } catch (err) {
       console.error('Error updating policy:', err);
-      toast.error('Failed to update policy');
+      toast.error(err.response?.data?.message || 'Failed to update policy');
     } finally {
       setLoading(false);
     }
@@ -438,6 +454,7 @@ const PolicyUpdate = ({ token }) => {
         </div>
         <button
           onClick={() => setShowCreateModal(true)}
+          disabled={imageUploads > 0}
           className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-pink-500 to-rose-500 text-white rounded-xl shadow-md hover:from-pink-600 hover:to-rose-600 transition-all font-semibold"
         >
           <FiFolderPlus size={18} /> Add Custom Policy
@@ -449,6 +466,8 @@ const PolicyUpdate = ({ token }) => {
         <div className="flex-1">
           <label className="block text-sm font-semibold text-gray-700 mb-2">Select Page to Edit</label>
           <select
+            aria-label="Select Page to Edit"
+            disabled={loading || imageUploads > 0}
             className="w-full p-3.5 bg-gray-50 border border-gray-300 rounded-xl focus:ring-2 focus:ring-pink-200 outline-none transition-all text-gray-700 font-medium"
             value={selectedPolicyName}
             onChange={handlePolicySelect}
@@ -466,6 +485,7 @@ const PolicyUpdate = ({ token }) => {
           <button
             type="button"
             onClick={handleDeleteCustomPolicy}
+            disabled={imageUploads > 0}
             className="flex items-center gap-2 px-5 py-3.5 bg-rose-50 text-rose-600 rounded-xl border border-rose-200 hover:bg-rose-100 hover:text-rose-700 transition-all font-semibold"
           >
             <FiTrash2 size={18} /> Delete Policy
@@ -648,7 +668,7 @@ const PolicyUpdate = ({ token }) => {
                         {!collapsedSections[sIndex] && (
                           <div className="p-6 space-y-1">
                             {section.content.map((item, cIndex) => (
-                              <React.Fragment key={cIndex}>
+                              <React.Fragment key={item.type === 'image' ? item.id : cIndex}>
                                 <InsertDivider label="Insert Line Here" onInsert={() => insertContentItemAt(sIndex, cIndex)} />
                                 <div
                                   onDragOver={(e) => handleItemDragOver(e, sIndex, cIndex)}
@@ -673,6 +693,7 @@ const PolicyUpdate = ({ token }) => {
                                     <FiMove size={14} />
                                   </span>
                                   <select
+                                    aria-label="Content type"
                                     className="p-2.5 text-xs bg-gray-100 border border-gray-200 rounded-xl font-semibold text-gray-700 outline-none"
                                     value={item.type}
                                     onChange={(e) => updateContentItem(sIndex, cIndex, 'type', e.target.value)}
@@ -680,20 +701,24 @@ const PolicyUpdate = ({ token }) => {
                                     <option value="paragraph">Paragraph</option>
                                     <option value="subheading">Subheading</option>
                                     <option value="list">List Item</option>
+                                    <option value="image">Image</option>
                                   </select>
 
-                                  <textarea
+                                  {item.type === 'image' ? (
+                                    <PolicyImageEditor item={item} token={token} backendUrl={backendUrl} onChange={patch => updateImageItem(item.id, patch)} onUploadState={updateUploadCount} />
+                                  ) : <textarea
                                     className="flex-1 p-3 bg-gray-50 border border-gray-300 rounded-xl outline-none focus:border-pink-300 focus:bg-white transition-all resize-y min-h-[70px] text-sm text-gray-700"
                                     rows={item.type === 'paragraph' ? 3 : 1}
                                     value={item.text}
                                     onChange={(e) => updateContentItem(sIndex, cIndex, 'text', e.target.value)}
                                     placeholder={`Enter ${item.type} text...`}
-                                  />
+                                  />}
 
                                   {role !== 'staff' && (
                                     <button
                                       type="button"
                                       onClick={() => removeContentItem(sIndex, cIndex)}
+                                      aria-label={item.type === 'image' ? 'Remove image' : 'Remove content item'}
                                       className="p-2.5 text-gray-300 hover:text-rose-500 rounded-lg hover:bg-rose-50 transition-all opacity-0 group-hover:opacity-100"
                                     >
                                       <FiTrash2 size={16} />
@@ -726,6 +751,9 @@ const PolicyUpdate = ({ token }) => {
                               >
                                 <FiPlus size={12} /> Add List Item
                               </button>
+                              <button type="button" onClick={() => addContentItem(sIndex, 'image')} className="text-xs bg-pink-50 hover:bg-pink-100 text-pink-600 font-bold px-3 py-1.5 rounded-lg flex items-center gap-1 transition-all">
+                                <FiPlus size={12} /> Add Image
+                              </button>
                             </div>
                           </div>
                         )}
@@ -740,10 +768,10 @@ const PolicyUpdate = ({ token }) => {
               <div className="sticky bottom-6 flex justify-center pt-6">
                 <button
                   type="submit"
-                  disabled={loading}
+                  disabled={loading || imageUploads > 0}
                   className="flex items-center gap-2 px-12 py-4 bg-gradient-to-r from-gray-900 to-black text-white rounded-full font-bold shadow-xl hover:scale-105 active:scale-95 transition-all disabled:from-gray-400 disabled:to-gray-400"
                 >
-                  <FiSave size={18} /> {loading ? 'Saving Changes...' : 'Save All Changes'}
+                  <FiSave size={18} /> {imageUploads ? 'Uploading image...' : loading ? 'Saving Changes...' : 'Save All Changes'}
                 </button>
               </div>
             </form>
@@ -766,6 +794,12 @@ const PolicyUpdate = ({ token }) => {
                         <h2 className="text-2xl font-bold text-theme-f68a8b border-b border-theme-fbc4c5 pb-2">{section.title}</h2>
                         <div className="space-y-4">
                           {section.content && section.content.map((item, idx) => {
+                            if (item.type === 'image') {
+                              return policyImageSource(item.src) ? <figure key={idx} className="min-w-0 space-y-2">
+                                <img src={policyImageSource(item.src)} alt={item.alt || ''} className="mx-auto block h-auto max-w-full rounded-xl" />
+                                {item.caption && <figcaption className="break-words text-center text-sm text-gray-600">{item.caption}</figcaption>}
+                              </figure> : null;
+                            }
                             if (item.type === 'subheading') {
                               return <h3 key={idx} className="text-xl font-semibold text-gray-800 mt-6">{item.text}</h3>;
                             }

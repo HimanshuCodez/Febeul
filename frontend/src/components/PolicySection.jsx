@@ -1,5 +1,6 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion as Motion } from 'framer-motion';
+import PolicyImage from './PolicyImage.jsx';
 
 const Section = ({ title, content, index }) => {
     const variants = {
@@ -8,11 +9,13 @@ const Section = ({ title, content, index }) => {
     };
   
     return (
-      <motion.div variants={variants} className="mb-8">
+      <Motion.div variants={variants} className="mb-8">
         <h2 className="text-2xl font-bold text-[#f68a8b] mb-4">{title}</h2>
         <div className="space-y-4">
           {content && content.map((item, idx) => {
             switch (item.type) {
+              case 'image':
+                return <PolicyImage key={idx} item={item} />;
               case 'paragraph':
                 return <p key={idx} className="text-gray-700 leading-relaxed">{item.text}</p>;
               case 'list':
@@ -32,7 +35,7 @@ const Section = ({ title, content, index }) => {
             }
           })}
         </div>
-      </motion.div>
+      </Motion.div>
     );
 };
 

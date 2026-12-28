@@ -4,9 +4,22 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/vite.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/removebgLogo.png" />
+    <meta name="theme-color" content="#342a3c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <script>
+      (() => {
+        let saved;
+        try { saved = localStorage.getItem('febeul-admin-theme'); } catch { /* Use the system preference. */ }
+        const theme = saved === 'light' || saved === 'dark' ? saved : matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
     <title>Febeul Admin Panel</title>
-    <script type="module" crossorigin src="/assets/index-BsNAJojG.js"></script>
-    <link rel="stylesheet" crossorigin href="/assets/index-B99WDiJe.css">
+    <script type="module" crossorigin src="/assets/index-D9X-fVVL.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-CL-21-DR.css">
   </head>
   <body>
     <div id="root"></div>

@@ -1,4 +1,12 @@
 import policyModel from '../models/policyModel.js';
+import { uploadCmsImage } from './cmsController.js';
+import { CMS_BANNER_TYPES } from '../../shared/cmsUploads.js';
+import { policyImageError } from '../../shared/policyImages.js';
+
+const uploadPolicyImage = (req, res) => {
+    if (!req.file || !CMS_BANNER_TYPES.includes(req.file.mimetype)) return res.status(400).json({ success: false, message: 'Choose a JPG, PNG, WebP or GIF image.' });
+    return uploadCmsImage(req, res);
+};
 
 // @desc    Get all policies
 // @route   GET /api/policy
@@ -34,6 +42,8 @@ const getPolicyByName = async (req, res) => {
 const createOrUpdatePolicy = async (req, res) => {
     try {
         const { policyName, content, pageTitle } = req.body;
+        const imageError = policyImageError(content);
+        if (imageError) return res.status(400).json({ message: imageError });
 
         const policy = await policyModel.findOneAndUpdate(
             { policyName },
@@ -72,4 +82,4 @@ const deletePolicy = async (req, res) => {
     }
 };
 
-export { getPolicies, getPolicyByName, createOrUpdatePolicy, deletePolicy };
+export { getPolicies, getPolicyByName, createOrUpdatePolicy, deletePolicy, uploadPolicyImage };
