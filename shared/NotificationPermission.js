@@ -1,7 +1,13 @@
+/* eslint-disable react/prop-types -- Both apps supply this shared factory's props. */
 import { notificationDeviceOptedOut, pushSupported, requestNotificationPermission } from './notificationClient.js';
+import './notificationPrompt.css';
 
 export function createNotificationPermission(React) {
   return function AutomaticNotificationPermission({ audience }) {
+    const [visible, setVisible] = React.useState(false);
+    const [busy, setBusy] = React.useState(false);
+    const [error, setError] = React.useState('');
+    const key = `febeul-notification-prompt:${audience}`;
     React.useEffect(() => {
       if (!pushSupported() || Notification.permission !== 'default') return;
       const key = `febeul-notification-prompt:${audience}`;
@@ -13,11 +19,12 @@ export function createNotificationPermission(React) {
       };
       const interact = event => {
         if (!event.isTrusted || (event.type === 'keydown' && !['Enter', ' '].includes(event.key))) return;
+        if (audience === 'customer' && (/^\/(?:cart|checkout)(?:\/|$)/i.test(location.pathname) || event.target?.closest?.('input, textarea, select, label, form, [data-notification-enable]'))) return;
         stop();
         if (Notification.permission !== 'default' || notificationDeviceOptedOut(audience)) return;
         sessionStorage.setItem(key, 'attempted');
-        // Call synchronously within the gesture so the browser can show its
-        // own permission dialog, including before the visitor signs in.
+        if (audience === 'customer') { setVisible(true); return; }
+        // Preserve the admin's native prompt in its trusted gesture.
         void requestNotificationPermission().then(permission => {
           if (permission === 'granted') {
             localStorage.removeItem(key);
@@ -28,7 +35,26 @@ export function createNotificationPermission(React) {
       window.addEventListener('click', interact, true);
       window.addEventListener('keydown', interact, true);
       return stop;
-    }, [audience]);
-    return null;
+    }, [audience, key]);
+    if (!visible) return null;
+    const dismiss = () => { localStorage.setItem(key, String(Date.now())); setVisible(false); };
+    const allow = () => {
+      setBusy(true); setError('');
+      // The native permission request starts synchronously in this button click.
+      void requestNotificationPermission().then(permission => {
+        if (permission === 'granted') {
+          localStorage.removeItem(key);
+          window.dispatchEvent(new CustomEvent('febeul-notification-permission', { detail: { audience } }));
+          setVisible(false);
+        } else dismiss();
+      }).catch(() => setError('Notifications could not be enabled. You can try again from notification history.')).finally(() => setBusy(false));
+    };
+    return React.createElement('aside', { className: 'nf-permission', role: 'dialog', 'aria-label': 'Stay in the know', 'aria-modal': false },
+      React.createElement('strong', null, 'Stay in the know'),
+      React.createElement('p', null, 'Get order updates and offers from Febeul. You can switch promotional alerts off anytime in notification history.'),
+      error && React.createElement('p', { role: 'alert' }, error),
+      React.createElement('div', null,
+        React.createElement('button', { type: 'button', disabled: busy, onClick: dismiss }, 'Not now'),
+        React.createElement('button', { type: 'button', disabled: busy, onClick: allow }, busy ? 'Enabling…' : 'Enable notifications')));
   };
 }

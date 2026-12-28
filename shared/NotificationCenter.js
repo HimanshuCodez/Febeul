@@ -12,6 +12,7 @@ export function createNotificationCenter(React, createPortal) {
     const [error, setError] = useState(''), [loading, setLoading] = useState(false), [category, setCategory] = useState(''), [settings, setSettings] = useState(null), [tab, setTab] = useState('history'), [notice, setNotice] = useState(''), [busy, setBusy] = useState(false), [campaigns, setCampaigns] = useState(null);
     const [deviceConnection, setDeviceConnection] = useState(null);
     const deviceRegistration = useRef(null);
+    const preferenceVersion = useRef(0);
     const dialog = useRef(null), seen = useRef(null), sound = useRef(false), interacted = useRef(false), player = useRef(null), mountedToken = useRef(token), refreshVersion = useRef(0);
     mountedToken.current = token;
     const request = useCallback((path, body) => notificationRequest(api, audience, token, path, body), [api, audience, token]);
@@ -59,7 +60,10 @@ export function createNotificationCenter(React, createPortal) {
     useEffect(() => {
       if (!token) return;
       let active = true;
-      const load = () => request('/preferences').then(result => { if (active && result.preferences && Array.isArray(result.categories)) { setSettings(result); sound.current = result.preferences.sound; } }).catch(() => {});
+      const load = () => {
+        const version = preferenceVersion.current;
+        return request('/preferences').then(result => { if (active && version === preferenceVersion.current && result.preferences && Array.isArray(result.categories)) { setSettings(result); sound.current = result.preferences.sound; } }).catch(() => {});
+      };
       const changed = event => {
         if (event.detail?.audience !== audience) return;
         if (typeof event.detail.sound === 'boolean') sound.current = event.detail.sound;
@@ -123,6 +127,24 @@ export function createNotificationCenter(React, createPortal) {
       error && h('div', { role: 'alert', className: 'nf-error' }, error, h('button', { type: 'button', onClick: () => void refresh() }, 'Retry')),
       deviceConnection?.message && h('div', { role: 'alert', className: 'nf-error' }, deviceConnection.message, h('button', { type: 'button', disabled: deviceConnection.status === 'connecting', onClick: () => deviceRegistration.current?.retry() }, 'Retry browser notifications')),
       notice && h('p', { role: 'status', className: 'nf-notice' }, notice),
+      audience === 'customer' && mode === 'page' && settings && h('section', { className: 'nf-settings', 'aria-label': 'Promotional notifications' },
+        h('h3', null, 'Offers and promotions'),
+        h('label', { className: 'nf-check' }, h('input', { type: 'checkbox', disabled: busy, checked: settings.preferences.marketingPush !== false && settings.preferences.categories?.marketing?.push !== false, onChange: event => {
+          const enabled = event.target.checked;
+          const previous = settings.preferences;
+          preferenceVersion.current++;
+          setSettings(current => ({ ...current, preferences: { ...current.preferences, marketingPush: enabled, categories: { ...current.preferences.categories, marketing: { ...current.preferences.categories?.marketing, push: enabled } } } }));
+          void act(async () => {
+            try { await request('/preferences', { marketingPush: enabled, categories: { ...previous.categories, marketing: { ...previous.categories?.marketing, push: enabled } } }); }
+            catch (issue) { setSettings(current => ({ ...current, preferences: previous })); throw issue; }
+            setNotice(enabled ? 'Promotional alerts enabled.' : 'Promotional alerts disabled.');
+            window.dispatchEvent(new CustomEvent('febeul-notification-preferences', { detail: { audience } }));
+          });
+        } }), 'Receive promotional browser notifications'),
+        h('p', { className: 'nf-muted' }, !pushSupported() ? 'Browser notifications are unavailable here. On iPhone or iPad, open Febeul from your Home Screen.' : window.Notification.permission === 'denied' ? 'Notifications are blocked. You can change this in your browser’s site settings.' : 'Choose which alerts you receive. Your order updates keep their own preferences.'),
+        pushSupported() && h('div', { className: 'nf-actions' },
+          h('button', { type: 'button', 'data-notification-enable': true, disabled: busy || !settings.pushAvailable || window.Notification.permission === 'denied', onClick: () => act(async () => { await bindNotificationDevice({ api, audience, token, publicKey: settings.publicKey, requestPermission: true }); setNotice('Browser notifications enabled on this device.'); }) }, 'Enable browser notifications'),
+          h('button', { type: 'button', disabled: busy, onClick: () => act(async () => { await detachNotificationDevice({ api, audience, token, optOut: true }); setNotice('Browser notifications disabled on this device.'); }) }, 'Disable browser notifications'))),
       showSettings && tab === 'settings' ? preferences || h('p', null, 'Notification settings are unavailable.') : showSettings && tab === 'campaigns' ? campaignPanel : h('div', null,
         h('div', { className: 'nf-actions nf-toolbar' }, audience === 'admin' && h('label', null, 'Category ', h('select', { value: category, onChange: event => setCategory(event.target.value) }, h('option', { value: '' }, 'All'), ...(settings?.categories || []).map(value => h('option', { value, key: value }, value)))), h('button', { type: 'button', disabled: busy || !unread, onClick: () => act(async () => { await request('/read', { all: true }); await refresh(); }) }, 'Mark all as read')),
         loading ? h('p', { role: 'status', className: 'nf-empty' }, 'Loading notifications…') : !items.length ? h('p', { className: 'nf-empty' }, error ? 'Notifications could not be loaded.' : 'You’re all caught up. New updates will appear here.') : h('ul', { className: 'nf-list' }, ...items.map(item => h('li', { key: item._id, className: item.readAt ? '' : 'nf-unread' }, h('span', { className: 'nf-tag' }, `${item.category} · ${item.priority}`), h('h3', null, item.title), h('p', null, item.body), h('time', { dateTime: item.createdAt }, new Date(item.createdAt).toLocaleString(undefined, { timeZone: settings?.preferences.timezone || 'Asia/Kolkata' })), h('div', { className: 'nf-actions' }, h('button', { type: 'button', disabled: busy, onClick: () => act(() => read(item)) }, 'View update'), !item.readAt && h('button', { type: 'button', disabled: busy, onClick: () => act(async () => { await request('/read', { id: item._id }); await refresh(); }) }, 'Mark as read'))))),

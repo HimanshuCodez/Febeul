@@ -3,10 +3,12 @@ const shop = 'http://127.0.0.1:5177', admin = 'http://127.0.0.1:5178';
 const adminPage = event => event.startsWith('admin.stock') ? '/list' : event === 'admin.message' ? '/tickets' : event.startsWith('admin.review') ? '/reviews' : /admin\.(refund|return|critical|lost)/.test(event) ? '/return-requests' : event === 'admin.test' ? '/notifications' : event === 'admin.digest' ? '/' : '/orders';
 const item = (index, event = 'order.placed') => ({ _id: String(index).padStart(24, '0'), event, category: event.startsWith('admin.stock') ? 'stock' : 'orders', priority: 'high', title: event === 'admin.order' ? 'New order' : `Order update ${index}`, body: 'Your order has an update. Sign in for details.', link: event.startsWith('admin.') ? adminPage(event) : '/order-detail/650000000000000000000011', createdAt: new Date(Date.now() - index * 60000).toISOString() });
 const prefs = { marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true, sound: false, categories: {}, timezone: 'Asia/Kolkata', quietStart: 21, quietEnd: 9 };
-async function mockApp(context, { signedIn = true, role = 'admin', count = 24, permission = 'default', decision = 'denied', holdSubscribe = false, permissionEvents = true } = {}) {
+async function mockApp(context, { signedIn = true, role = 'admin', count = 24, permission = 'default', decision = 'denied', holdSubscribe = false, permissionEvents = true, supported = true, staffPermissions = ['/tickets'] } = {}) {
   const state = { calls: [], errors: [], fail: false, subscribeFailures: 0, customer: Array.from({ length: count }, (_, i) => item(i + 1)), admin: [item(51, 'admin.order'), item(52, 'admin.stock.low')], preferences: { customer: { ...structuredClone(prefs), marketingEmail: true, marketingPush: true, engagementEmail: true, engagementPush: true }, admin: { ...structuredClone(prefs), sound: true } }, subscriptions: [], ticketCounts: {} };
-  await context.addInitScript(({ signedIn, role, permission, decision, holdSubscribe, permissionEvents }) => {
-    if (signedIn && !localStorage.getItem('notification-test-logout')) { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', role); localStorage.setItem('userEmail', 'owner@notification.test'); localStorage.setItem('permissions', JSON.stringify(role === 'staff' ? ['/tickets'] : [])); }
+  state.promotionSettings = { enabled: false, minDaily: 3, maxDaily: 4, startHour: 9, endHour: 21, minIntervalMinutes: 90, maxIntervalMinutes: 240, timezone: 'Asia/Kolkata', audience: 'all', cooldownHours: 24, missedGraceMinutes: 15 };
+  state.promotionCampaigns = []; state.promotionHistory = []; state.promotionId = 0;
+  await context.addInitScript(({ signedIn, role, permission, decision, holdSubscribe, permissionEvents, supported, staffPermissions }) => {
+    if (signedIn && !localStorage.getItem('notification-test-logout')) { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', role); localStorage.setItem('userEmail', 'owner@notification.test'); localStorage.setItem('permissions', JSON.stringify(role === 'staff' ? staffPermissions : [])); }
     window.__sounds = 0; window.__permissionRequests = 0; window.__audioResumes = 0;
     window.__NativeAudioContext = window.AudioContext;
     window.AudioContext = class {
@@ -36,12 +38,13 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
       if (!permissionEvents) throw new TypeError('Permission events unavailable');
       return permissionStatus;
     } } });
-    let registered = false, subscription;
+    let registered = false, subscription; window.__unsubscribes = 0;
+    window.__expireSubscription = () => { if (subscription) subscription.expirationTime = Date.now() - 1000; };
     const registration = { active: { postMessage() {} }, pushManager: {
       async getSubscription() { return subscription; },
       async subscribe() {
         if (holdSubscribe) await new Promise(resolve => { window.__finishSubscription = resolve; });
-        subscription = { toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'test-public-key', auth: 'test-auth' } }) };
+        subscription = { unsubscribe: async () => { window.__unsubscribes++; subscription = null; return true; }, toJSON: () => ({ endpoint: 'https://fcm.googleapis.com/fcm/send/test-device', keys: { p256dh: 'test-public-key', auth: 'test-auth' } }) };
         return subscription;
       },
     } };
@@ -50,7 +53,9 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
     serviceWorker.register = async () => { registered = true; window.__workerRegistrations++; return registration; };
     serviceWorker.ready = Promise.resolve(registration);
     Object.defineProperty(navigator, 'serviceWorker', { configurable: true, value: serviceWorker });
-  }, { signedIn, role, permission, decision, holdSubscribe, permissionEvents });
+    if (!supported) Object.defineProperty(window, 'PushManager', { value: undefined, configurable: true });
+    if (!supported) delete window.PushManager;
+  }, { signedIn, role, permission, decision, holdSubscribe, permissionEvents, supported, staffPermissions });
   context.on('page', page => page.on('pageerror', error => state.errors.push(error.message)));
   await context.route('**/*', async route => {
     const req = route.request(), url = new URL(req.url());
@@ -60,6 +65,22 @@ async function mockApp(context, { signedIn = true, role = 'admin', count = 24, p
       const match = url.pathname.match(/^\/api\/notifications\/(customer|admin)(.*)$/);
       if (match) {
         const [, audience, path] = match;
+        if (path.startsWith('/promotions/')) {
+          if (path === '/promotions/settings') { if (body) state.promotionSettings = { ...state.promotionSettings, ...body }; return route.fulfill({ json: { success: true, settings: state.promotionSettings, readiness: { notificationsEnabled: true, pushConfigured: true, lastWorkerTick: new Date().toISOString() } } }); }
+          if (path === '/promotions/campaigns') {
+            if (body) { const campaign = { ...body, _id: String(++state.promotionId).padStart(24, '0'), createdAt: new Date().toISOString() }; state.promotionCampaigns.push(campaign); return route.fulfill({ status: 201, json: { success: true, campaign } }); }
+            return route.fulfill({ json: { success: true, campaigns: state.promotionCampaigns } });
+          }
+          const campaignMatch = path.match(/^\/promotions\/campaigns\/([^/]+)(\/status)?$/);
+          if (campaignMatch) {
+            const campaign = state.promotionCampaigns.find(row => row._id === campaignMatch[1]);
+            Object.assign(campaign, body);
+            if (campaign.status === 'deleted') state.promotionCampaigns = state.promotionCampaigns.filter(row => row !== campaign);
+            return route.fulfill({ json: { success: true, campaign } });
+          }
+          if (path === '/promotions/analytics') return route.fulfill({ json: { success: true, analytics: { totalSubscribedUsers: 12, activeSubscribedUsers: 10, activeSubscriptions: 14, totalScheduledNotifications: state.promotionHistory.length, sentToday: state.promotionHistory.filter(row => row.status === 'accepted').length, counts: { accepted: state.promotionHistory.filter(row => row.status === 'accepted').length }, report: [], dispatches: [], timezone: 'Asia/Kolkata' } } });
+          if (path === '/promotions/history') return route.fulfill({ json: { success: true, items: state.promotionHistory.filter(row => (!url.searchParams.get('status') || row.status === url.searchParams.get('status')) && (!url.searchParams.get('campaign') || row.campaignId === url.searchParams.get('campaign')) && (!url.searchParams.get('audience') || row.targetAudience === url.searchParams.get('audience'))), next: null } });
+        }
         if (path === '/feed') {
           if (state.fail) return route.fulfill({ status: 503, json: { success: false, message: 'Notifications temporarily unavailable.' } });
           const visible = audience === 'admin' && role === 'staff' ? state.admin.filter(row => row.link.split('?')[0] === '/tickets') : state[audience];
@@ -128,13 +149,14 @@ test('customer history destinations open notification history from the bell', as
   expect(state.errors).toEqual([]);
 });
 
-test('customer history hides settings and the bell stays beside Help on desktop and mobile', async ({ page, context }) => {
+test('customer history offers a promotion toggle and the bell stays beside Help on desktop and mobile', async ({ page, context }) => {
   const state = await mockApp(context, { count: 0, permission: 'denied' });
   await page.goto(shop + '/notifications');
   const center = page.getByRole('region', { name: 'Your notifications', exact: true });
   await expect(center.getByText('You’re all caught up. New updates will appear here.')).toBeVisible();
   await expect(center.getByRole('navigation', { name: 'Notification views' })).toHaveCount(0);
-  await expect(center.locator('input, select, fieldset')).toHaveCount(0);
+  await expect(center.getByRole('checkbox', { name: 'Receive promotional browser notifications' })).toBeChecked();
+  await expect(center.locator('select, fieldset')).toHaveCount(0);
   await expect(center.getByRole('button', { name: /Settings|Enable on this device|Disable on this device|Save preferences/ })).toHaveCount(0);
   const help = page.locator('header a[href="/support"]');
   const bell = page.locator('header .nf-bell');
@@ -315,6 +337,10 @@ for (const [audience, site] of [['customer', shop], ['admin', admin]]) {
     await expect(center.getByRole('listitem').first()).toBeVisible();
     expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
     await center.getByRole('heading', { name: 'Notifications', exact: true }).click();
+    if (audience === 'customer') {
+      expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+      await page.getByRole('dialog', { name: 'Stay in the know' }).getByRole('button', { name: 'Enable notifications', exact: true }).click();
+    }
     await expect.poll(() => state.subscriptions.filter(row => row.audience === audience).length).toBe(1);
     expect(await page.evaluate(() => window.__permissionRequests)).toBe(1);
     expect(await page.evaluate(() => window.__permissionGestures)).toEqual([true]);
@@ -330,6 +356,7 @@ for (const [audience, site] of [['customer', shop], ['admin', admin]]) {
     await page.goto(site + (audience === 'customer' ? '/auth' : '/'));
     await expect(page.getByRole('textbox').first()).toBeVisible();
     await page.locator('body').click({ position: { x: 10, y: 10 } });
+    if (audience === 'customer') await page.getByRole('dialog', { name: 'Stay in the know' }).getByRole('button', { name: 'Enable notifications', exact: true }).click();
     await expect.poll(() => page.evaluate(() => window.__permissionRequests)).toBe(1);
     expect(state.subscriptions).toHaveLength(0);
     await page.evaluate(() => { localStorage.setItem('token', 'local-notification-test'); localStorage.setItem('role', 'admin'); });
@@ -339,6 +366,139 @@ for (const [audience, site] of [['customer', shop], ['admin', admin]]) {
     expect(state.errors).toEqual([]);
   });
 }
+
+test('customer offer preferences save opt-outs and browser permissions are explained without prompting again', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'denied', count: 0 });
+  await page.goto(shop + '/notifications');
+  const section = page.getByRole('region', { name: 'Promotional notifications' });
+  await expect(section.getByText(/Notifications are blocked/)).toBeVisible();
+  await expect(section.getByRole('button', { name: 'Enable browser notifications', exact: true })).toBeDisabled();
+  const toggle = section.getByRole('checkbox', { name: 'Receive promotional browser notifications' });
+  await toggle.uncheck(); await expect(page.getByRole('status')).toContainText('Promotional alerts disabled');
+  expect(state.preferences.customer.marketingPush).toBe(false);
+  expect(state.preferences.customer.categories.marketing.push).toBe(false);
+  await page.reload(); await expect(toggle).not.toBeChecked();
+  await toggle.check(); await expect(page.getByRole('status')).toContainText('Promotional alerts enabled');
+  expect(state.preferences.customer.marketingPush).toBe(true);
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('customer soft permission card respects Not now across reloads and a seven-day cooldown', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'default' });
+  await page.goto(shop + '/notifications');
+  await page.getByRole('heading', { name: 'Notifications', exact: true }).click();
+  const prompt = page.getByRole('dialog', { name: 'Stay in the know' });
+  await expect(prompt).toBeVisible();
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  await prompt.getByRole('button', { name: 'Not now' }).click();
+  await expect(prompt).toHaveCount(0);
+  await page.evaluate(() => sessionStorage.clear()); await page.reload();
+  await page.getByRole('heading', { name: 'Notifications', exact: true }).click();
+  await expect(prompt).toHaveCount(0); expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  expect(state.errors).toEqual([]);
+});
+
+test('unsupported browsers show a helpful fallback and never request permission', async ({ page, context }) => {
+  const state = await mockApp(context, { supported: false });
+  await page.goto(shop + '/notifications');
+  await expect(page.getByText('Browser notifications are unavailable here.', { exact: false })).toBeVisible();
+  await page.getByRole('heading', { name: 'Notifications', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Stay in the know' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0); expect(state.subscriptions).toHaveLength(0); expect(state.errors).toEqual([]);
+});
+
+test('explicit customer enable starts one native prompt without also opening the permission card', async ({ page, context }) => {
+  const state = await mockApp(context, { decision: 'granted' });
+  await page.goto(shop + '/notifications');
+  await page.getByRole('button', { name: 'Enable browser notifications', exact: true }).click();
+  await expect.poll(() => state.subscriptions.length).toBe(1);
+  await expect(page.getByRole('dialog', { name: 'Stay in the know' })).toHaveCount(0);
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(1);
+  expect(state.errors).toEqual([]);
+});
+
+test('automatic promotional permission UI stays out of cart, checkout, and form interactions', async ({ page, context }) => {
+  const state = await mockApp(context, { signedIn: false });
+  await page.goto(shop + '/auth');
+  await page.getByRole('textbox').first().click();
+  await expect(page.getByRole('dialog', { name: 'Stay in the know' })).toHaveCount(0);
+  for (const path of ['/cart', '/Checkout']) {
+    await page.goto(shop + path);
+    await page.locator('body').click({ position: { x: 10, y: 10 } });
+    await expect(page.getByRole('dialog', { name: 'Stay in the know' })).toHaveCount(0);
+  }
+  expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
+  expect(state.subscriptions).toHaveLength(0); expect(state.errors).toEqual([]);
+});
+
+test('expired subscriptions are replaced and explicit device removal unsubscribes in the browser', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'granted' });
+  await page.goto(shop + '/notifications');
+  await expect.poll(() => state.subscriptions.length).toBe(1);
+  await page.evaluate(() => { window.__expireSubscription(); window.dispatchEvent(new Event('focus')); });
+  await expect.poll(() => state.subscriptions.length).toBe(2);
+  expect(await page.evaluate(() => window.__unsubscribes)).toBe(1);
+  await page.getByRole('button', { name: 'Disable browser notifications', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('disabled on this device');
+  expect(await page.evaluate(() => window.__unsubscribes)).toBe(2);
+  expect(state.calls.some(call => call.path.endsWith('/customer/detach'))).toBe(true);
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+  expect(state.subscriptions).toHaveLength(2); expect(state.errors).toEqual([]);
+});
+
+test('admin manages scheduling and complete campaign lifecycle with filterable history', async ({ page, context }) => {
+  const state = await mockApp(context, { permission: 'denied' });
+  state.promotionHistory.push({ _id: 'history-one', campaignName: 'Old campaign', targetAudience: 'all', globalAudience: 'customers', dueAt: new Date().toISOString(), status: 'accepted', errorCode: '' }, { _id: 'history-two', campaignName: 'Expired campaign', targetAudience: 'new', globalAudience: 'all', dueAt: new Date().toISOString(), status: 'failed', errorCode: 'HTTP_410' });
+  await page.goto(admin + '/push-notifications');
+  await expect(page.getByRole('heading', { name: 'Push Notification Management' })).toBeVisible();
+  await page.getByRole('checkbox', { name: 'Enable automated promotional pushes' }).check();
+  await page.getByRole('button', { name: 'Save automation settings', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Automation settings saved');
+  expect(state.promotionSettings.enabled).toBe(true);
+  await page.getByRole('button', { name: 'Create campaign', exact: true }).click();
+  const editor = page.getByRole('form', { name: 'Campaign editor' });
+  await editor.getByLabel('Campaign name', { exact: true }).fill('New arrivals');
+  await editor.getByLabel('Notification title', { exact: true }).fill('Explore new arrivals');
+  await editor.getByLabel('Notification message', { exact: true }).fill('Discover your next favourite style.');
+  await editor.getByLabel('Click destination URL', { exact: true }).fill('/products/nightwear');
+  await editor.getByLabel('Image URL (optional)', { exact: true }).fill('https://images.example.test/banner.webp');
+  await editor.getByLabel('Campaign start', { exact: false }).fill('2026-12-28T09:00');
+  await editor.getByLabel('Campaign end', { exact: true }).fill('2027-12-28T21:00');
+  await editor.getByLabel('Priority', { exact: true }).fill('8');
+  await editor.getByLabel('Campaign audience', { exact: true }).selectOption('new');
+  await editor.getByRole('button', { name: 'Save campaign', exact: true }).click();
+  await expect(page.getByRole('status')).toContainText('Campaign saved');
+  expect(state.promotionCampaigns).toHaveLength(1); expect(state.promotionCampaigns[0].status).toBe('paused');
+  const campaigns = page.getByRole('region', { name: 'Promotional campaigns', exact: true });
+  await campaigns.getByRole('button', { name: 'Activate', exact: true }).click();
+  await expect(campaigns.getByRole('button', { name: 'Pause', exact: true })).toBeVisible();
+  await campaigns.getByRole('button', { name: 'Edit New arrivals', exact: true }).click();
+  await editor.getByLabel('Campaign name', { exact: true }).fill('New arrivals updated');
+  await editor.getByRole('button', { name: 'Save campaign', exact: true }).click();
+  await expect(campaigns.getByText('New arrivals updated', { exact: false })).toBeVisible();
+  await campaigns.getByRole('button', { name: 'Pause', exact: true }).click();
+  await expect(campaigns.getByRole('button', { name: 'Activate', exact: true })).toBeVisible();
+  const history = page.getByRole('region', { name: 'Dispatch history', exact: true });
+  await expect(history.getByRole('cell', { name: 'Existing customers', exact: true })).toBeVisible();
+  await history.getByLabel('Filter status', { exact: true }).selectOption('failed');
+  await expect(history.getByText('HTTP_410', { exact: true })).toBeVisible(); await expect(history.getByText('Old campaign', { exact: true })).toHaveCount(0);
+  await campaigns.getByRole('button', { name: 'Delete New arrivals updated', exact: true }).click();
+  await campaigns.getByRole('button', { name: 'Confirm delete campaign', exact: true }).click();
+  await expect(campaigns.getByText('No campaigns yet.', { exact: false })).toBeVisible(); expect(state.promotionCampaigns).toHaveLength(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath('push-management-mobile.png'), fullPage: true });
+  expect(state.errors).toEqual([]);
+});
+
+test('push management navigation follows staff permissions', async ({ page, context }) => {
+  const state = await mockApp(context, { role: 'staff', staffPermissions: ['/push-notifications'], permission: 'denied' });
+  await page.goto(admin + '/push-notifications');
+  await expect(page.getByRole('heading', { name: 'Push Notification Management' })).toBeVisible();
+  await expect(page.locator('.admin-sidebar-shell:visible').getByRole('link', { name: 'Push Notifications', exact: true })).toBeVisible();
+  expect(state.errors).toEqual([]);
+});
 
 test('customer registers after allowing notifications in browser site controls without reloading', async ({ page, context }) => {
   const state = await mockApp(context, { permission: 'denied' });
@@ -374,7 +534,8 @@ test('customer registration errors offer a retry without exposing notification s
   await center.getByRole('button', { name: 'Retry browser notifications', exact: true }).click();
   await expect.poll(() => state.subscriptions.length).toBe(1);
   await expect(center.getByRole('alert')).toHaveCount(0);
-  await expect(center.locator('input, select, fieldset')).toHaveCount(0);
+  await expect(center.locator('select, fieldset')).toHaveCount(0);
+  await expect(center.getByRole('checkbox', { name: 'Receive promotional browser notifications' })).toBeVisible();
   expect(state.calls.filter(call => call.path.endsWith('/customer/subscribe'))).toHaveLength(2);
   expect(await page.evaluate(() => window.__permissionRequests)).toBe(0);
   expect(state.errors).toEqual([]);

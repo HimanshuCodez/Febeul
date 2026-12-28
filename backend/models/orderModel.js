@@ -215,5 +215,6 @@ const orderSchema = new mongoose.Schema({
 
 orderSchema.plugin(outboxPlugin, { kind: 'order' });
 orderSchema.index({ 'refundDetails.autoProcess': 1, 'refundDetails.nextRetryAt': 1 });
+orderSchema.index({ userId: 1, date: -1 }, { name: 'notification_promotion_purchase_history' });
 const orderModel = mongoose.models.order || mongoose.model('order',orderSchema)
 export default orderModel;

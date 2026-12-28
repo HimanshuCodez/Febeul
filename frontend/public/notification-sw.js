@@ -16,15 +16,22 @@ self.addEventListener('message', event => {
 function safeLink(link, audience) {
   if (typeof link !== 'string' || !link.startsWith('/') || link.startsWith('//')) return null;
   const url = new URL(link, self.location.origin);
-  const allowed = audience === 'admin' ? /^\/(orders|list|return-requests|refund-requests|tickets|reviews|notifications)?$/ : /^\/(order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe|notifications)$/;
+  const allowed = audience === 'admin' ? /^\/(orders|list|return-requests|refund-requests|tickets|reviews|notifications)?$/ : /^\/(order-detail\/[a-f\d]{24}|product\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products(?:\/[a-zA-Z0-9_-]+){0,3}|collections\/(satin-nightwear|babydoll-nightwear)|new-and-now|bestsellers|luxe|notifications)?$/;
   return url.origin === self.location.origin && allowed.test(link.split('?')[0]) && allowed.test(url.pathname) ? url.href : null;
 }
 self.addEventListener('push', event => event.waitUntil((async () => {
   let data; try { data = event.data.json(); } catch { return; }
   if (!['customer', 'admin'].includes(data.audience) || !data.binding || await binding(data.audience) !== data.binding || !safeLink(data.link, data.audience)) return;
-  await self.registration.showNotification(data.audience === 'admin' ? 'Febeul Admin' : 'Febeul', { body: String(data.body || 'You have a new update.').slice(0, 240), tag: data.tag, silent: false, data });
+  if (data.expiresAt && (!Number.isFinite(data.expiresAt) || data.expiresAt <= Date.now())) return;
+  let image;
+  try { const url = new URL(data.image); if (url.protocol === 'https:' && !url.username && !url.password && url.href.length <= 2048) image = url.href; } catch { /* An image is optional. */ }
+  await self.registration.showNotification(String(data.title || (data.audience === 'admin' ? 'Febeul Admin' : 'Febeul')).slice(0, 80), { body: String(data.body || 'You have a new update.').slice(0, 240), ...(image ? { image } : {}), tag: data.tag, silent: false, data });
   const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
   for (const client of windows) client.postMessage({ type: 'febeul-notification-received', audience: data.audience });
+})()));
+self.addEventListener('pushsubscriptionchange', event => event.waitUntil((async () => {
+  const windows = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  for (const client of windows) client.postMessage({ type: 'febeul-notification-subscription-changed' });
 })()));
 self.addEventListener('notificationclick', event => {
   const data = event.notification.data; event.notification.close();

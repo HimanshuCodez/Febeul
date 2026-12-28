@@ -19,6 +19,7 @@ export async function drainOutboxes() {
   }
 }
 export function eventLink(event, audience) {
+  if (event.event === 'marketing.automated' && audience === 'customer') return validNotificationLink(event.data?.destination, audience) ? event.data.destination : '/products';
   const definition = NOTIFICATION_CATALOG[event.event];
   let link = audience === 'admin' ? definition.permission || '/' : event.source === 'order' ? `/order-detail/${event.sourceId}`
     : event.event.startsWith('cart.') ? '/cart' : event.event.startsWith('wishlist.') ? '/wishlist' : ['marketing.sale', 'marketing.collection'].includes(event.event) ? '/products' : '/profile';

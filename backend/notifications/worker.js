@@ -6,6 +6,8 @@ import { optedIn, eventEligible, recipientAccount, permitted, localTime, quietUn
 import { sendNotificationEmail, sendNotificationPush } from './transport.js';
 import { notificationsEnabled } from './outbox.js';
 import { scheduleNotifications } from './schedule.js';
+import { promotionTick, reservePromotionPushSlot } from './promotions.js';
+import { promotionSettings } from './promotionPolicy.js';
 
 export async function reserveMarketingSlot(job, now) {
   // A settings timezone change cannot reset the store-wide daily allowance.
@@ -15,10 +17,11 @@ export async function reserveMarketingSlot(job, now) {
   return record ? day : null;
 }
 export async function runDeliveries({ now: frozenTime, email = sendNotificationEmail, push = sendNotificationPush, limit = 50 } = {}) {
+  let marketingSettings;
   for (let count = 0; count < limit; count++) {
     const now = frozenTime || new Date();
     const lease = randomUUID();
-    const job = await NotificationDelivery.findOneAndUpdate({ status: { $in: ['pending', 'retry', 'sending'] }, dueAt: { $lte: now }, $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }] }, { $set: { status: 'sending', lease, leaseUntil: new Date(now.getTime() + 120000) } }, { new: true, sort: { dueAt: 1 } }).lean();
+    const job = await NotificationDelivery.findOneAndUpdate({ automation: { $ne: true }, status: { $in: ['pending', 'retry', 'sending'] }, dueAt: { $lte: now }, $or: [{ leaseUntil: null }, { leaseUntil: { $lte: now } }] }, { $set: { status: 'sending', lease, leaseUntil: new Date(now.getTime() + 120000) } }, { new: true, sort: { dueAt: 1 } }).lean();
     if (!job) break;
     const finish = (status, fields = {}) => NotificationDelivery.updateOne({ _id: job._id, lease }, { $set: { status, ...fields }, $unset: { lease: '', leaseUntil: '' } });
     try {
@@ -41,6 +44,10 @@ export async function runDeliveries({ now: frozenTime, email = sendNotificationE
         if (quiet) { await finish('pending', { dueAt: quiet }); continue; }
         const day = await reserveMarketingSlot(job, sendTime);
         if (!day) { await finish('pending', { dueAt: new Date(sendTime.getTime() + 3600000) }); continue; }
+        if (job.audience === 'customer' && job.category === 'marketing' && job.channel === 'push') {
+          marketingSettings ||= await promotionSettings();
+          if (!await reservePromotionPushSlot(job, marketingSettings, sendTime)) { await finish('pending', { dueAt: new Date(+sendTime + 3600000), errorCode: 'PROMOTION_DAILY_LIMIT' }); continue; }
+        }
         await NotificationDelivery.updateOne({ _id: job._id, lease }, { $set: { budgetDay: day } });
       }
       await NotificationDelivery.updateOne({ _id: job._id, lease }, { $inc: { attempts: 1 } });
@@ -62,12 +69,17 @@ export async function runDeliveries({ now: frozenTime, email = sendNotificationE
   }
 }
 let running = false;
-export async function notificationTick() {
+async function operationalTick() {
   if (running || !notificationsEnabled()) return;
   running = true;
   try { await drainOutboxes(); await scheduleNotifications(); await expandEvents(); await runDeliveries(); }
   catch (error) { console.error('Notification worker tick failed', { code: error.code || error.name }); }
   finally { running = false; }
+}
+export async function notificationTick() {
+  // Independent per-process guards keep a slow promotion provider from delaying
+  // subsequent order/support ticks. Both queues use MongoDB leases across hosts.
+  await Promise.all([operationalTick(), promotionTick()]);
 }
 export function startNotificationWorker() {
   if (!notificationsEnabled() || process.env.NOTIFICATION_WORKER_ENABLED === 'false') return;

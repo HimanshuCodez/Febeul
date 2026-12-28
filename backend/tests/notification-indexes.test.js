@@ -62,7 +62,8 @@ test('notification CLI succeeds with duplicate legacy fields, preserves records 
     for (const name of sourceCollections) {
       assert.deepEqual(await db.collection(name).find({}).sort({ _id: 1 }).toArray(), before.get(name).records, `${name} records must be preserved`);
       const indexes = await db.collection(name).listIndexes().toArray();
-      assert.deepEqual(indexes.filter(index => !Object.hasOwn(index.key, 'notificationOutbox.0')), before.get(name).indexes, `${name} legacy indexes must not be changed`);
+      assert.deepEqual(indexes.filter(index => !Object.hasOwn(index.key, 'notificationOutbox.0') && index.name !== 'notification_promotion_purchase_history'), before.get(name).indexes, `${name} legacy indexes must not be changed`);
+      if (name === 'orders') assert.deepEqual(indexes.find(index => index.name === 'notification_promotion_purchase_history').key, { userId: 1, date: -1 });
       assert.equal(indexes.filter(index => index.key['notificationOutbox.0'] === 1).length, 1);
     }
     for (const model of Object.values(notificationModels)) {

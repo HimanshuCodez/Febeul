@@ -10,6 +10,7 @@ import { adminIdentity, notificationPreferences } from './policy.js';
 import { emailReady, pushReady, readScopedToken, applicationOrigin, applicationOrigins } from './transport.js';
 import { eventLink } from './events.js';
 import { NOTIFICATION_CATALOG, NOTIFICATION_CATEGORIES, ADMIN_NOTIFICATION_PAGES } from '../../shared/notifications.js';
+import promotionRouter from './promotionRoutes.js';
 
 const router = express.Router();
 const wrap = handler => (req, res, next) => Promise.resolve(handler(req, res)).catch(next);
@@ -19,6 +20,8 @@ const feedScope = req => ({ ...scoped(req), ...(req.audience === 'admin' && req.
 const enabled = (req, res, next) => notificationsEnabled() ? next() : res.status(503).json({ success: false, code: 'NOTIFICATIONS_DISABLED', message: 'Notifications are not enabled yet.' });
 const validId = id => typeof id === 'string' && /^[a-f\d]{24}$/i.test(id);
 const mutationLimit = rateLimit({ windowMs: 60000, limit: 60, standardHeaders: 'draft-7', legacyHeaders: false });
+// Management stays available during rollout, with its own explicit permission.
+router.use('/admin/promotions', adminAuth, promotionRouter);
 
 for (const audience of ['customer', 'admin']) {
   const base = `/${audience}`;
@@ -87,6 +90,7 @@ for (const audience of ['customer', 'admin']) {
     const effective = notificationPreferences(audience, previous);
     const consents = fields.filter(field => field !== 'sound' && field in values && values[field] !== effective[field]).map(field => ({ ...scope, channel: field, enabled: values[field], source: 'notification-settings', at: new Date() }));
     await NotificationPreference.updateOne(scope, { $set: values, $inc: { version: 1 }, ...(consents.length ? { $push: { consentHistory: { $each: consents } } } : {}) }, { upsert: true });
+    if (audience === 'customer' && (values.marketingPush === false || values.categories?.marketing?.push === false)) await NotificationDelivery.updateMany({ ...scope, automation: true, status: { $in: ['pending', 'retry', 'preparing'] } }, { $set: { status: 'cancelled', errorCode: 'CONSENT_WITHDRAWN' }, $unset: { lease: '', leaseUntil: '' } });
     if (consents.length) await NotificationConsent.insertMany(consents);
     res.json({ success: true });
   }));
@@ -103,11 +107,14 @@ for (const audience of ['customer', 'admin']) {
       if (typeof body.device !== 'string' || !/^[a-zA-Z0-9-]{16,80}$/.test(body.device)) throw new Error();
     } catch { return res.status(400).json({ success: false, message: 'Invalid push subscription.' }); }
     await PushSubscription.updateOne({ endpointHash: digest(endpoint.href) }, { $set: { ...scoped(req), endpoint: endpoint.href, keys: subscription.keys, device: body.device, origin, active: true, sessionHash: tokenHash(req.headers.token), attachedAt: new Date() } }, { upsert: true });
+    await PushSubscription.updateMany({ ...scoped(req), device: body.device, endpointHash: { $ne: digest(endpoint.href) } }, { $set: { active: false } });
     res.json({ success: true, binding: tokenHash(req.headers.token) });
   }));
   router.post(`${base}/detach`, mutationLimit, wrap(async (req, res) => {
     if (typeof req.body?.device !== 'string' || req.body.device.length > 80) return res.status(400).json({ success: false, message: 'Invalid device.' });
     await PushSubscription.updateMany({ ...scoped(req), device: req.body.device }, { $set: { active: false } });
+    const detached = await PushSubscription.find({ ...scoped(req), device: req.body.device }).select('_id').lean();
+    if (detached.length) await NotificationDelivery.updateMany({ ...scoped(req), automation: true, subscription: { $in: detached.map(row => row._id) }, status: { $in: ['pending', 'retry', 'preparing'] } }, { $set: { status: 'cancelled', errorCode: 'DEVICE_DISABLED' }, $unset: { lease: '', leaseUntil: '' } });
     res.json({ success: true });
   }));
 }

@@ -2,6 +2,7 @@
 const customer = (category, title, body, channels, template) => ({ audience: 'customer', category, title, body, channels: ['bell', ...channels], template, priority: 'medium' });
 const admin = (category, title, body, channels = ['push'], priority = 'high', permission) => ({ audience: 'admin', category, title, body, channels: ['bell', ...channels], priority, permission });
 export const NOTIFICATION_CATALOG = {
+  'marketing.automated': { audience: 'customer', category: 'marketing', channels: ['push'], priority: 'low', marketing: true },
   'account.signup': customer('account', 'Welcome to Febeul', 'Your account is ready.', ['email'], 'welcome'),
   'account.profile': customer('account', 'Account updated', 'Your account details were updated.', ['email']),
   'account.address': customer('account', 'Address updated', 'Your saved addresses were updated.', ['email']),
@@ -47,6 +48,7 @@ export const NOTIFICATION_CATALOG = {
 };
 export const NOTIFICATION_CATEGORIES = ['account', 'orders', 'shipping', 'returns', 'refunds', 'stock', 'support', 'reviews', 'summary', 'engagement', 'marketing'];
 export const ADMIN_NOTIFICATION_PAGES = ['/', '/orders', '/list', '/return-requests', '/refund-requests', '/tickets', '/reviews', '/notifications'];
-export const validNotificationLink = (link, audience) => typeof link === 'string' && (audience === 'admin'
+export const validPromotionLink = link => typeof link === 'string' && link.length <= 1000 && /^\/(?:product\/[a-f\d]{24}|products(?:\/[a-zA-Z0-9_-]+){0,3}|collections\/(?:satin-nightwear|babydoll-nightwear)|new-and-now|bestsellers|luxe)?(?:\?[a-zA-Z0-9_=&%+.,~-]*)?$/.test(link) && !/%(?:2f|5c|2e|0[0-9a-f]|1[0-9a-f]|7f)/i.test(link);
+export const validNotificationLink = (link, audience) => typeof link === 'string' && (audience === 'customer' && validPromotionLink(link) || (audience === 'admin'
   ? /^\/(?:orders|list|return-requests|refund-requests|tickets|reviews|notifications)?(?:\?[a-zA-Z0-9_=&%-]*)?$/
-  : /^\/(?:order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe|notifications)(?:\?[a-zA-Z0-9_=&%-]*)?$/).test(link);
+  : /^\/(?:order-detail\/[a-f\d]{24}|myorders|profile|support|cart|wishlist|products|luxe|notifications)(?:\?[a-zA-Z0-9_=&%-]*)?$/).test(link));

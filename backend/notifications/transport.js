@@ -64,6 +64,20 @@ export async function sendNotificationEmail(job, event, account, now = new Date(
 export async function sendNotificationPush(job, event, subscription, now = new Date()) {
   if (!pushReady()) return { status: 'disabled', code: 'PUSH_NOT_CONFIGURED' };
   const definition = NOTIFICATION_CATALOG[job.event];
-  await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify({ title: job.audience === 'admin' ? 'Febeul Admin' : 'Febeul', body: definition.body, link: eventLink(event, job.audience), audience: job.audience, binding: subscription.sessionHash, tag: job._id, clickToken: scopedToken('push-click', { delivery: job._id, subscription: String(subscription._id), recipient: job.recipient, audience: job.audience }), api: process.env.NOTIFICATION_API_URL || process.env.BACKEND_URL || '' }), { vapidDetails: { subject: process.env.VAPID_SUBJECT, publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY }, TTL: 3600, timeout: 10000, topic: job._id.slice(0, 32) });
+  const automated = job.automation === true;
+  const payload = {
+    title: automated ? event.data.title : job.audience === 'admin' ? 'Febeul Admin' : 'Febeul',
+    body: automated ? event.data.body : definition.body,
+    ...(automated && event.data.image ? { image: event.data.image } : {}),
+    ...(automated ? { expiresAt: +new Date(job.expiresAt) } : {}),
+    link: eventLink(event, job.audience), audience: job.audience, binding: subscription.sessionHash, tag: job._id,
+    clickToken: scopedToken('push-click', { delivery: job._id, subscription: String(subscription._id), recipient: job.recipient, audience: job.audience }),
+    api: process.env.NOTIFICATION_API_URL || process.env.BACKEND_URL || '',
+  };
+  await webpush.sendNotification({ endpoint: subscription.endpoint, keys: subscription.keys }, JSON.stringify(payload), {
+    vapidDetails: { subject: process.env.VAPID_SUBJECT, publicKey: process.env.VAPID_PUBLIC_KEY, privateKey: process.env.VAPID_PRIVATE_KEY },
+    TTL: automated ? Math.max(0, Math.min(3600, Math.floor((+new Date(job.expiresAt) - +now) / 1000))) : 3600,
+    timeout: 10000, topic: job._id.slice(0, 32),
+  });
   return { status: 'accepted', acceptedAt: now };
 }

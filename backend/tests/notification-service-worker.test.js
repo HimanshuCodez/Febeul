@@ -64,3 +64,29 @@ test('accepted pushes request normal notification sound and immediately notify o
   await app.push(payload);
   assert.equal(messages.length, 1, 'an old account push cannot refresh the new session');
 });
+
+test('promotional pushes display admin-controlled text and images and open storefront campaign pages', async () => {
+  const app = worker(); await app.bind('session-a');
+  for (const link of ['/', '/product/650000000000000000000011', '/products/nightwear', '/products/nightwear/color/red', '/collections/satin-nightwear', '/bestsellers', '/new-and-now']) {
+    await app.push({ ...payload, title: 'Your next favourite style', body: 'Explore the new arrivals.', image: 'https://images.example.test/banner.webp', link, expiresAt: Date.now() + 60000 });
+    const notification = app.shown.at(-1);
+    assert.equal(notification.title, 'Your next favourite style'); assert.equal(notification.body, 'Explore the new arrivals.'); assert.equal(notification.image, 'https://images.example.test/banner.webp');
+    await app.trigger('notificationclick', { notification });
+    assert.equal(app.opened.at(-1), 'https://shop.example.test' + link);
+  }
+});
+
+test('promotional notifications expire on device and unsafe images or destinations are not used', async () => {
+  const app = worker(); await app.bind('session-a');
+  await app.push({ ...payload, expiresAt: Date.now() - 1 }); assert.equal(app.shown.length, 0);
+  await app.push({ ...payload, image: 'javascript:alert(1)' }); assert.equal(app.shown.length, 1); assert.equal(app.shown[0].image, undefined);
+  for (const link of ['//evil.test/products', '/products/../profile', '/products/%2e%2e/profile', '/product/invalid', '/api/cms']) await app.push({ ...payload, link });
+  assert.equal(app.shown.length, 1);
+});
+
+test('subscription rotation tells open windows to restore their authenticated subscription', async () => {
+  const app = worker(), messages = [];
+  app.clients.push({ postMessage: message => messages.push(message.type) });
+  await app.trigger('pushsubscriptionchange', {});
+  assert.deepEqual(messages, ['febeul-notification-subscription-changed']);
+});

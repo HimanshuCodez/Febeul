@@ -54,6 +54,7 @@ const Stats = lazy(() => import('./pages/Stats/Stats'))
 const ResetData = lazy(() => import('./pages/ResetData'))
 const ComingSoon = lazy(() => import('./pages/ComingSoon'))
 const UserTracking = lazy(() => import('./pages/UserTracking'))
+const PushNotifications = lazy(() => import('./pages/PushNotifications'))
 
 const PageFallback = () => (
   <div className='flex items-center justify-center py-24'>
@@ -148,11 +149,12 @@ const App = () => {
           <hr />
           <div className='flex w-full'>
             <Sidebar role={role} permissions={permissions} onNavigate={handleSidebarNavigate} unreadTicketCount={unreadTicketCount} notificationCounts={notificationCounts} />
-            <div key={`${location.pathname}-${refreshNonce}`} className={((['/', '/allusers', '/add', '/list', '/tickets', '/orders', '/reviews', '/user-tracking', '/coupons', '/send-mail'].includes(location.pathname) && isAllowed(location.pathname)) || (['/home-gift-offer', '/luxe-popup', '/themes'].includes(location.pathname) && isAllowed('/cms')) || (location.pathname.startsWith('/update/') && isAllowed('/update')))
+            <div key={`${location.pathname}-${refreshNonce}`} className={((['/', '/allusers', '/add', '/list', '/tickets', '/orders', '/reviews', '/user-tracking', '/coupons', '/send-mail', '/push-notifications'].includes(location.pathname) && isAllowed(location.pathname)) || (['/home-gift-offer', '/luxe-popup', '/themes'].includes(location.pathname) && isAllowed('/cms')) || (location.pathname.startsWith('/update/') && isAllowed('/update')))
               ? 'min-w-0 flex-1 px-3 py-5 sm:px-6 lg:px-8 lg:py-8 text-gray-600 text-base'
               : 'w-[70%] mx-auto ml-[max(5vw,25px)] my-8 text-gray-600 text-base'}>
               <Suspense fallback={<PageFallback />}>
               <Routes>
+                {isAllowed('/push-notifications') && <Route path='/push-notifications' element={<PushNotifications token={token} />} />}
                 <Route path='/notifications' element={<NotificationCenter token={token} mode='page' canCampaign={isAllowed('/send-mail')} onCountsChange={updateNotificationCounts} />} />
                 {/* Dashboard / Root */}
                 {isAllowed('/') ? (

@@ -66,6 +66,7 @@ const AllUsers = ({ token }) => {
     { label: 'CMS', path: '/cms' },
     { label: 'Hero Images', path: '/images' },
     { label: 'Email Marketing', path: '/send-mail' },
+    { label: 'Push Notifications', path: '/push-notifications' },
     { label: 'Email Templates', path: '/email-templates' },
     { label: 'Maintenance Mode', path: '/maintenance' },
     { label: 'Configurations', path: '/configurations' },

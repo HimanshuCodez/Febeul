@@ -21,7 +21,14 @@ export function watchNotificationRegistration(options, listener) {
       if (!pushSupported() || Notification.permission !== 'granted' || notificationDeviceOptedOut(audience, token)) {
         connected = false; message = ''; publish('idle'); return;
       }
-      if (connected) return;
+      if (connected) {
+        try {
+          const worker = await navigator.serviceWorker.getRegistration('/');
+          const subscription = await worker?.pushManager.getSubscription();
+          if (subscription && (!subscription.expirationTime || subscription.expirationTime > Date.now())) return;
+        } catch { /* Reconnect through the normal error-reporting path. */ }
+        connected = false;
+      }
       busy = true; publish('connecting', message);
       try {
         const enabled = await beginNotificationSession(options);
@@ -43,12 +50,14 @@ export function watchNotificationRegistration(options, listener) {
       connected = event.detail.enabled === true;
       message = ''; publish(connected ? 'ready' : 'idle');
     };
+    const subscriptionChanged = event => { if (event.data?.type === 'febeul-notification-subscription-changed') retry(); };
     const timer = setInterval(() => void check(), 30000);
     window.addEventListener('focus', check);
     window.addEventListener('online', check);
     window.addEventListener('febeul-notification-permission', allowed);
     window.addEventListener('febeul-notification-device', deviceChanged);
     document.addEventListener('visibilitychange', check);
+    navigator.serviceWorker?.addEventListener('message', subscriptionChanged);
     // Site controls can grant permission without calling requestPermission().
     if (navigator.permissions?.query) {
       try {
@@ -69,6 +78,7 @@ export function watchNotificationRegistration(options, listener) {
         window.removeEventListener('febeul-notification-permission', allowed);
         window.removeEventListener('febeul-notification-device', deviceChanged);
         document.removeEventListener('visibilitychange', check);
+        navigator.serviceWorker?.removeEventListener('message', subscriptionChanged);
       },
     };
     registrations.set(key, registration);

@@ -15,4 +15,5 @@ export async function createNotificationIndexes() {
     // Raw index creation avoids replaying the model's preexisting unique indexes.
     await model.collection.createIndex(keys, options);
   }
+  await orderModel.collection.createIndex({ userId: 1, date: -1 }, { name: 'notification_promotion_purchase_history' });
 }

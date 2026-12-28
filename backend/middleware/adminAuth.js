@@ -73,9 +73,10 @@ const adminAuth = async (req, res, next) => {
         req.adminId = claims.source === 'env' ? null : claims.id;
         if (req.role === 'staff') {
             const permission = getRequiredPermission(fullPath);
-            const ownNotifications = fullPath.startsWith('/api/notifications/admin/') && !fullPath.includes('/campaign');
+            const ownNotifications = fullPath.startsWith('/api/notifications/admin/') && !fullPath.includes('/campaign') && !fullPath.startsWith('/api/notifications/admin/promotions');
             const campaignAllowed = fullPath.startsWith('/api/notifications/admin/campaign') && req.permissions.includes('/send-mail');
-            if (!ownNotifications && !campaignAllowed && (fullPath.includes('/update-permissions') || fullPath.startsWith('/api/reset') || !permission || !req.permissions.includes(permission))) {
+            const promotionsAllowed = fullPath.startsWith('/api/notifications/admin/promotions') && req.permissions.includes('/push-notifications');
+            if (!ownNotifications && !campaignAllowed && !promotionsAllowed && (fullPath.includes('/update-permissions') || fullPath.startsWith('/api/reset') || !permission || !req.permissions.includes(permission))) {
                 return res.status(403).json({ success: false, message: 'Access denied.' });
             }
         }

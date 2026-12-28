@@ -17,7 +17,7 @@ function accountKey(token, audience) {
 const keyBytes = key => Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/').padEnd(Math.ceil(key.length / 4) * 4, '=')), char => char.charCodeAt(0));
 const sessionBinding = async token => Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token)))).map(byte => byte.toString(16).padStart(2, '0')).join('');
 export const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window && window.isSecureContext;
-const bindingRequests = new Map(), sessionRequests = new Map();
+const bindingRequests = new Map(), sessionRequests = new Map(), completedBindings = new Map();
 let permissionRequest;
 export const notificationDeviceOptedOut = (audience, token = localStorage.getItem('token')) => Boolean(token && localStorage.getItem(accountKey(token, audience)) === 'disabled');
 export function requestNotificationPermission() {
@@ -47,16 +47,21 @@ export async function bindNotificationDevice({ api, audience, token, publicKey, 
   const bindingRequest = (async () => {
     const registration = await navigator.serviceWorker.register('/notification-sw.js', { scope: '/' });
     await navigator.serviceWorker.ready;
-    const subscription = await registration.pushManager.getSubscription() || await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
+    let subscription = await registration.pushManager.getSubscription();
+    if (subscription?.expirationTime && subscription.expirationTime <= Date.now()) { await subscription.unsubscribe(); subscription = null; }
+    if (!subscription) completedBindings.delete(key);
+    subscription ||= await registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: keyBytes(publicKey) });
     const binding = await sessionBinding(token);
     if (localStorage.getItem('token') !== token || (!requestPermission && notificationDeviceOptedOut(audience, token))) return false;
-    await notificationRequest(api, audience, token, '/subscribe', { device: device(), origin: location.origin, subscription: subscription.toJSON() });
+    const payload = subscription.toJSON();
+    if (completedBindings.get(key) !== payload.endpoint) await notificationRequest(api, audience, token, '/subscribe', { device: device(), origin: location.origin, subscription: payload });
     // Match only the current authenticated session, even if a stale push is in flight.
     if (localStorage.getItem('token') !== token || (!requestPermission && notificationDeviceOptedOut(audience, token))) {
       await notificationRequest(api, audience, token, '/detach', { device: device() }).catch(() => {});
       return false;
     }
     registration.active?.postMessage({ type: 'febeul-notification-session', audience, binding });
+    completedBindings.set(key, payload.endpoint);
     localStorage.setItem(accountKey(token, audience), 'enabled');
     window.dispatchEvent(new CustomEvent('febeul-notification-device', { detail: { audience, enabled: true } }));
     return true;
@@ -66,10 +71,16 @@ export async function bindNotificationDevice({ api, audience, token, publicKey, 
   finally { if (bindingRequests.get(key) === bindingRequest) bindingRequests.delete(key); }
 }
 export async function detachNotificationDevice({ api, audience, token, optOut = false }) {
+  completedBindings.delete(`${api}:${audience}:${token}`);
   if (optOut && token) localStorage.setItem(accountKey(token, audience), 'disabled');
   if (localStorage.getItem('token') === token) window.dispatchEvent(new CustomEvent('febeul-notification-device', { detail: { audience, enabled: false } }));
   await workerMessage(audience, null).catch(() => {});
   if (token && localStorage.getItem('febeul-notification-device')) await notificationRequest(api, audience, token, '/detach', { device: device() }).catch(() => {});
+  if (optOut && localStorage.getItem('token') === token && 'serviceWorker' in navigator) {
+    const registration = await navigator.serviceWorker.getRegistration('/');
+    const subscription = await registration?.pushManager.getSubscription();
+    if (subscription?.unsubscribe) await subscription.unsubscribe();
+  }
 }
 export function beginNotificationSession(options) {
   if (!options.token) return Promise.resolve(false);
