@@ -295,6 +295,7 @@ const ProductDetailPage = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const colorParam = searchParams.get('color');
   const skuParam = searchParams.get('sku');
+  const sizeParam = searchParams.get('size');
   const couponParam = searchParams.get('coupon');
   const navigate = useNavigate();
   const location = useLocation();
@@ -554,7 +555,7 @@ const ProductDetailPage = () => {
           setSelectedImage(0);
 
           const selectedVar = data.product.variations[initialVariationIndex];
-          setSelectedSizeValue(selectedVar?.sizes?.[0]?.size || null);
+          setSelectedSizeValue(selectedVar?.sizes?.find(size => size.size === sizeParam)?.size || selectedVar?.sizes?.[0]?.size || null);
 
           setAverageRating(data.product.averageRating || 0);
           setNumOfReviews(data.product.numOfReviews || 0);
@@ -569,7 +570,7 @@ const ProductDetailPage = () => {
     };
     fetchProduct();
     return () => { controller.abort(); clearTimeout(loadingTimer); };
-  }, [productId, colorParam, skuParam]);
+  }, [productId, colorParam, skuParam, sizeParam]);
 
   useEffect(() => {
     const checkWishlist = async () => {

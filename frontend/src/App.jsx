@@ -34,6 +34,7 @@ const ReturnRefund = lazy(() => import('./components/FooterItems/ReturnRefund'))
 const TermsConditions = lazy(() => import('./components/FooterItems/TermsConditions'));
 const GiftWrapPolicy = lazy(() => import('./components/FooterItems/GiftWrapPolicy'));
 const DynamicPolicy = lazy(() => import('./components/FooterItems/DynamicPolicy'));
+const BrandInformation = lazy(() => import('./Pages/BrandInformation'));
 const GiftWrapSelector = lazy(() => import('./Pages/GiftWrap'));
 const Footer = lazy(() => import('./components/Footer'));
 import DeferredSection from './components/DeferredSection';
@@ -211,6 +212,8 @@ const AppContent = () => {
         <Route path="/cart" element={<Cart />} />
 
         <Route path="/support" element={<Support />} />
+        <Route path="/about" element={<BrandInformation />} />
+        <Route path="/contact" element={<BrandInformation />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/product/:productId" element={<ProductPage />} />
         <Route path="/products" element={<AllProducts />} />

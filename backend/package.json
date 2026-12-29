@@ -4,6 +4,9 @@
   "main": "server.js",
   "type": "module",
   "scripts": {
+    "search:indexes": "node searchDiscovery/cli.js --indexes",
+    "search:once": "node searchDiscovery/cli.js --once",
+    "search:status": "node searchDiscovery/cli.js --status",
     "media:check": "node scripts/check-imagekit.js",
     "media:migrate": "node scripts/migrate-imagekit.js",
     "test:media": "node --test tests/media-storage.test.js tests/media-migration.test.js tests/cms-gif-upload.test.js tests/product-uploads.test.js",

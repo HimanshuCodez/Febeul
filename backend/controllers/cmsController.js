@@ -1,4 +1,6 @@
 import cmsModel from '../models/cmsModel.js';
+import policyModel from '../models/policyModel.js';
+import { publicDiscovery } from '../../shared/storefrontDiscovery.js';
 import { isEmailTemplateCmsName } from '../utils/emailTemplates.js';
 import { mediaStorage, mediaStorageError, sendMediaError } from '../services/mediaStorage.js';
 import { invalidateReturnSettingsCache } from '../utils/returnStatus.js';
@@ -15,6 +17,11 @@ import { STOREFRONT_BOOTSTRAP_NAMES, publicStorefrontBootstrap } from '../../sha
 const getCmsContent = async (req, res) => {
     try {
         if (isEmailTemplateCmsName(req.params.name)) return res.status(404).json({ success: false, message: 'Content not found' });
+        if (req.params.name === 'storefront_discovery') {
+            const [social, policies] = await Promise.all([cmsModel.findOne({ name: 'socialSettings' }).select('content').lean(), policyModel.find({}).select('policyName pageTitle content updatedAt').lean()]);
+            res.set('Cache-Control', 'public, max-age=0, s-maxage=60');
+            return res.json({ success: true, content: publicDiscovery({ socialSettings: social?.content || DEFAULT_SOCIAL_SETTINGS, policies }) });
+        }
         if (req.params.name === 'storefront_bootstrap') {
             const entries = await cmsModel.find({ name: { $in: STOREFRONT_BOOTSTRAP_NAMES } }, 'name content').lean();
             res.set('Cache-Control', 'public, max-age=0, s-maxage=60');

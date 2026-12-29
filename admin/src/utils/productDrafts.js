@@ -62,6 +62,7 @@ export function createProductValues(product = {}) {
   return {
     name: '', description: '', category: 'BABYDOLL', type: '',
     bestseller: false, isLuxePrive: false, isActive: true,
+    merchantFeedStatus: 'pending',
     countryOfOrigin: '', manufacturer: '', packer: '', includedComponents: '',
     fabric: '', pattern: '', sleeveStyle: '', sleeveLength: '', neck: '', hsn: '',
     materialComposition: '', careInstructions: '', closureType: '', materialType: '',

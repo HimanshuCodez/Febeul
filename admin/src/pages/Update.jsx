@@ -1,3 +1,4 @@
+import MerchantFeedReview from '../components/MerchantFeedReview';
 /* eslint-disable react/prop-types -- Authentication props are supplied by the admin routes. */
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
@@ -262,6 +263,7 @@ const Update = ({ token, draftOwner }) => {
             formData.append("bestseller", bestseller); // Added bestseller to formData
             formData.append("isLuxePrive", isLuxePrive);
             formData.append("isActive", isActive);
+      formData.append("merchantFeedStatus", values.merchantFeedStatus || "pending");
             formData.append("countryOfOrigin", countryOfOrigin);
             formData.append("manufacturer", manufacturer);
             formData.append("packer", packer);
@@ -610,7 +612,8 @@ const Update = ({ token, draftOwner }) => {
                             <div><h2 id="product-publishing-title" className="text-base font-semibold tracking-tight text-theme-342a3c">Publishing</h2><p className="mt-1 text-xs leading-relaxed text-theme-8b7b93">Choose how this product appears in your store.</p></div>
                           </div>
                   <div className="space-y-3">
-                      <label htmlFor="isActive" className="flex cursor-pointer items-start gap-3 rounded-xl border border-theme-eae1ef bg-theme-fcfafd p-3 transition-colors hover:border-theme-d1b4c8 has-[:checked]:border-theme-ddc4d4 has-[:checked]:bg-theme-fbf1f7">
+                      <MerchantFeedReview value={values.merchantFeedStatus} onChange={value => setField('merchantFeedStatus', value)} />
+<label htmlFor="isActive" className="flex cursor-pointer items-start gap-3 rounded-xl border border-theme-eae1ef bg-theme-fcfafd p-3 transition-colors hover:border-theme-d1b4c8 has-[:checked]:border-theme-ddc4d4 has-[:checked]:bg-theme-fbf1f7">
                           <input onChange={() => setField('isActive', prev => !prev)} checked={isActive} type="checkbox" id='isActive' className="mt-0.5 h-4 w-4 shrink-0 accent-[#a86386]" />
                           <span className="text-xs font-medium leading-relaxed text-theme-725e7f">Visible on Website</span>
                       </label>

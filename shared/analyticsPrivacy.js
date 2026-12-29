@@ -1,4 +1,6 @@
 // Shared allowlist: nothing from an arbitrary URL or request body is copied wholesale.
+import { AI_REFERRAL_HOSTS } from './aiReferrals.js';
+import { SHOPPING_GUIDES } from './shoppingGuides.js';
 export const CLIENT_EVENTS = ['page_view', 'product_view', 'search', 'add_to_cart', 'remove_from_cart', 'checkout_started'];
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export const PRODUCT_ID = /^[0-9a-f]{24}$/i;
@@ -11,6 +13,7 @@ export function safePath(value) {
   if (/^\/products(?:\/[a-z][a-z0-9-]{0,47}){0,3}$/.test(path) && !/\d{5}/.test(path)) return path;
   if (path.startsWith('/order-detail/')) return '/order-detail';
   if (path.startsWith('/policy/')) return '/policy';
+  if (['/about', '/contact', '/guides', '/collections/satin-nightwear'].includes(path) || SHOPPING_GUIDES.some(guide => path === `/guides/${guide.slug}`)) return path;
   return ['/', '/profile', '/auth', '/address', '/wishlist', '/cart', '/support', '/forgot-password', '/giftwrap', '/luxe', '/new-and-now', '/bestsellers', '/checkout', '/myorders', '/reviewrating', '/faq', '/luxepolicy', '/dataprivacy', '/grievanceredressals', '/paymentpolicy', '/returnrefund', '/termsconditions', '/giftwrappolicy', '/verify', '/order-detail', '/policy'].includes(path) ? path : '/other';
 }
 
@@ -28,6 +31,8 @@ export function safeReferral(value) {
   try {
     const url = new URL(value);
     if (!['https:', 'http:'].includes(url.protocol)) return '';
+    const aiHost = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (AI_REFERRAL_HOSTS.includes(aiHost)) return aiHost;
     // Strip path, query, credentials, port and subdomains (which can contain IDs).
     const parts = url.hostname.toLowerCase().split('.');
     if (parts.length < 2 || parts.every(part => /^\d+$/.test(part))) return '';

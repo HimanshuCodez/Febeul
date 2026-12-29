@@ -26,11 +26,12 @@ import { startCancellationRefundWorker } from './utils/cancellationRefunds.js';
 import { razorpayXPayoutWebhook } from './controllers/codPayoutController.js';
 import notificationRouter from './notifications/routes.js';
 import { startNotificationWorker } from './notifications/worker.js';
+import { startSearchDiscoveryWorker } from './searchDiscovery/worker.js';
 
 // App Config
 const app = express()
 const port = process.env.PORT || 4000
-connectDB().then(() => { startCancellationRefundWorker(); startNotificationWorker(); })
+connectDB().then(() => { startCancellationRefundWorker(); startNotificationWorker(); startSearchDiscoveryWorker(); })
 
 // middlewares
 // Isolated parser keeps the analytics limit from changing existing API limits.

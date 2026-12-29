@@ -1,6 +1,7 @@
 import { validateProduct } from '../../shared/productValidation.js';
 
 export function validateProductRequest(req, res, { existingImages = false } = {}) {
+    if (req.body.merchantFeedStatus !== undefined && !['pending', 'approved', 'excluded'].includes(req.body.merchantFeedStatus)) { res.status(400).json({ success: false, message: 'Choose a valid merchant feed review status.' }); return null; }
     let variations;
     try { variations = typeof req.body.variations === 'string' ? JSON.parse(req.body.variations) : null; }
     catch { res.status(400).json({ success: false, message: 'Product variations must be valid JSON.' }); return null; }

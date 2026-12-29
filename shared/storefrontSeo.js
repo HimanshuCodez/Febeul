@@ -1,4 +1,5 @@
 import { SHOPPING_GUIDES, guideFor } from './shoppingGuides.js';
+import { BRAND_PAGES, BUSINESS_CONTACT, policyForPath, POLICY_ROUTES } from './storefrontDiscovery.js';
 
 export const STOREFRONT_ORIGIN = 'https://www.febeul.com';
 export const absoluteStorefrontUrl = path => new URL(`/${String(path).replace(/^\/+/, '')}`, STOREFRONT_ORIGIN).href;
@@ -16,6 +17,7 @@ export const publicCatalog = products => (Array.isArray(products) ? products : [
     fabric: product.fabric, materialComposition: product.materialComposition, includedComponents: product.includedComponents,
     type: product.type, materialType: product.materialType, careInstructions: product.careInstructions,
     bestseller: product.bestseller === true, date: Number.isFinite(Number(product.date)) ? Number(product.date) : 0,
+    merchantFeedStatus: product.merchantFeedStatus === 'approved' ? 'approved' : 'excluded',
     variations: (product.variations || []).map(variation => ({ color: variation.color, sku: variation.sku, images: (variation.images || []).filter(image => typeof image === 'string' && /^https?:\/\//i.test(image)), sizes: (variation.sizes || []).map(({ size, price, mrp, stock }) => ({ size, price, mrp, stock })) })),
 }));
 
@@ -31,14 +33,15 @@ export function collectionProducts(pathname, products) {
 export function productStructuredData(product) {
     const url = absoluteStorefrontUrl(productPath(product));
     const offers = productSizes(product).filter(size => Number(size.price) > 0 && Number.isFinite(Number(size.price))).map(size => ({
-        '@type': 'Offer', url, priceCurrency: 'INR', price: Number(size.price),
+        '@type': 'Offer', url: `${url}?${new URLSearchParams({ ...(size.sku ? { sku: size.sku } : {}), ...(size.color ? { color: size.color } : {}), size: String(size.size) })}`, priceCurrency: 'INR', price: Number(size.price),
         availability: Number(size.stock) > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
         itemCondition: 'https://schema.org/NewCondition',
         ...(size.sku ? { sku: size.sku } : {}), name: [size.color, size.size].filter(Boolean).join(' / '),
     }));
-    return { '@context': 'https://schema.org', '@type': 'Product', name: product.name.trim(), url,
+    return { '@context': 'https://schema.org', '@type': 'Product', '@id': `${url}#product`, name: product.name.trim(), url,
         description: textContent(product.description).slice(0, 5000), brand: { '@type': 'Brand', name: 'FEBEUL' },
         image: [...new Set((product.variations || []).flatMap(variation => variation.images || []))].slice(0, 10),
+        ...(product.variations?.length === 1 && product.variations[0].sku ? { sku: product.variations[0].sku } : {}),
         ...(product.materialComposition || product.fabric ? { material: product.materialComposition || product.fabric } : {}),
         ...(offers.length ? { offers } : {}),
     };
@@ -50,7 +53,7 @@ export function needsSeoCatalog(pathname) {
     return pathname === '/' || /^\/(product|products|collections|guides)(?:\/|$)/.test(pathname) || ['/new-and-now', '/bestsellers'].includes(pathname);
 }
 
-export function resolveSeoPage(pathname, search = '', products = []) {
+export function resolveSeoPage(pathname, search = '', products = [], discovery = {}) {
     let path;
     try { path = decodeURI(pathname).replace(/\/+$/, '') || '/'; } catch { path = '/invalid-url'; }
     if (path === '/collections/babydoll-nightwear') return { redirect: '/products/babydoll', status: 308 };
@@ -58,6 +61,8 @@ export function resolveSeoPage(pathname, search = '', products = []) {
     if (path === '/index.html') return { redirect: '/', status: 308 };
     const page = { path, canonical: absoluteStorefrontUrl(path), status: 200, index: true, title: 'FEBEUL | Nightwear & Lingerie in India', heading: 'FEBEUL nightwear & lingerie', description: 'Explore FEBEUL nightwear, babydolls, satin styles and lingerie. Compare current INR prices, available sizes and product details.', products: [], type: 'static' };
     const catalog = products.filter(isPublicProduct);
+    const policy = policyForPath(path, discovery);
+    if (path.startsWith('/policy/') && POLICY_ROUTES[path.slice(8)]) return { redirect: POLICY_ROUTES[path.slice(8)], status: 308 };
     const productMatch = path.match(/^\/product\/([a-f\d]{24})$/i);
     const guideMatch = path.match(/^\/guides\/([^/]+)$/);
     if (path === '/') { page.type = 'home'; page.products = catalog.filter(inStock).slice(0, 8); }
@@ -84,7 +89,11 @@ export function resolveSeoPage(pathname, search = '', products = []) {
     } else if (['/new-and-now', '/bestsellers'].includes(path)) {
         const selected = path === '/bestsellers' ? catalog.filter(product => product.bestseller) : [...catalog].sort((a, b) => Number(b.date || 0) - Number(a.date || 0));
         Object.assign(page, { type: 'collection', products: selected, heading: path === '/bestsellers' ? 'Bestsellers' : 'New & now', title: `${path === '/bestsellers' ? 'Bestsellers' : 'New Nightwear'} | FEBEUL`, index: selected.length > 0 });
-    } else if (staticTitles[path] || path.startsWith('/policy/')) {
+    } else if (BRAND_PAGES[path]) {
+        Object.assign(page, { type: 'brand', heading: BRAND_PAGES[path].title, title: `${BRAND_PAGES[path].title} | FEBEUL`, description: BRAND_PAGES[path].description, sections: BRAND_PAGES[path].sections });
+    } else if (policy) {
+        Object.assign(page, { type: 'policy', policy, heading: policy.pageTitle, title: `${policy.pageTitle} | FEBEUL`, description: `Read ${policy.pageTitle} for FEBEUL. Check the current published terms before shopping.` });
+    } else if (staticTitles[path]) {
         page.heading = staticTitles[path] || 'Store policy'; page.title = `${page.heading} | FEBEUL`; page.index = false;
     } else if (privateRoute.test(path.slice(1))) {
         Object.assign(page, { type: 'private', index: false, title: 'Your account | FEBEUL', heading: 'Your FEBEUL account', description: 'Sign in to manage your FEBEUL account and orders.' });
@@ -92,16 +101,29 @@ export function resolveSeoPage(pathname, search = '', products = []) {
         Object.assign(page, { type: 'missing', status: 404, index: false, heading: 'Page not found', title: 'Page not found | FEBEUL', description: 'Browse the current FEBEUL nightwear collection.' });
     }
     const query = new URLSearchParams(search);
-    if ([...query.keys()].some(key => !/^utm_/i.test(key) && !['febeul_ref', 'sku', 'color', 'gclid', 'fbclid'].includes(key))) page.index = false;
+    if ([...query.keys()].some(key => !/^utm_/i.test(key) && !['febeul_ref', 'sku', 'color', 'size', 'gclid', 'fbclid'].includes(key))) page.index = false;
     if (!page.schema && page.index && page.products.length) page.schema = { '@context': 'https://schema.org', '@type': 'ItemList', itemListElement: page.products.map((product, index) => ({ '@type': 'ListItem', position: index + 1, name: product.name, url: absoluteStorefrontUrl(productPath(product)) })) };
-    if (page.type === 'home') page.schema = { '@context': 'https://schema.org', '@type': 'Organization', name: 'FEBEUL', url: STOREFRONT_ORIGIN, logo: absoluteStorefrontUrl('/removebgLogo.png') };
+    const organization = { '@context': 'https://schema.org', '@type': 'Organization', '@id': `${STOREFRONT_ORIGIN}/#organization`, name: 'FEBEUL', url: STOREFRONT_ORIGIN, logo: absoluteStorefrontUrl('/removebgLogo.png'), contactPoint: { '@type': 'ContactPoint', contactType: 'customer support', email: BUSINESS_CONTACT.email, url: absoluteStorefrontUrl('/contact') }, ...(discovery.sameAs?.length ? { sameAs: discovery.sameAs } : {}) };
+    if (page.type === 'home' || page.type === 'brand') page.schema = organization;
+    if (page.index) {
+        page.siteSchema = { '@context': 'https://schema.org', '@type': 'WebSite', '@id': `${STOREFRONT_ORIGIN}/#website`, name: 'FEBEUL', url: `${STOREFRONT_ORIGIN}/`, publisher: { '@id': organization['@id'] } };
+        if (path !== '/') {
+            const crumbs = [{ name: 'FEBEUL', item: `${STOREFRONT_ORIGIN}/` }];
+            if (page.type === 'product') crumbs.push({ name: categoryName(categorySlug(page.product.category)), item: absoluteStorefrontUrl(`/products/${categorySlug(page.product.category)}`) });
+            else if (page.type === 'guide') crumbs.push({ name: 'Shopping guides', item: absoluteStorefrontUrl('/guides') });
+            crumbs.push({ name: page.heading, item: page.canonical });
+            page.breadcrumbSchema = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map((crumb, index) => ({ '@type': 'ListItem', position: index + 1, ...crumb })) };
+        }
+    }
     return page;
 }
 
-export function sitemapUrls(products) {
+export function sitemapUrls(products, discovery = {}) {
     const catalog = products.filter(isPublicProduct);
     const paths = ['/', '/products', '/guides', ...SHOPPING_GUIDES.map(guide => `/guides/${guide.slug}`), ...new Set(catalog.filter(product => categorySlug(product.category)).map(product => `/products/${categorySlug(product.category)}`)), ...catalog.map(productPath)];
     if (catalog.some(isSatin)) paths.push('/collections/satin-nightwear');
+    paths.push('/about', '/contact', ...(discovery.policies || []).map(policy => policy.path));
+    if (!catalog.length) paths.splice(paths.indexOf('/products'), 1);
     if (catalog.length) paths.push('/new-and-now');
     if (catalog.some(product => product.bestseller)) paths.push('/bestsellers');
     return [...new Set(paths)].map(absoluteStorefrontUrl);

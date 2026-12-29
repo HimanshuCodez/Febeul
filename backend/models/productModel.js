@@ -44,6 +44,7 @@ const productSchema = new mongoose.Schema({
     numOfReviews: { type: Number, default: 0 },
     isLuxePrive: { type: Boolean, default: false },
     isActive: { type: Boolean, default: true },
+    merchantFeedStatus: { type: String, enum: ['pending', 'approved', 'excluded'], default: 'pending' },
     creator: {
         name: { type: String },
         email: { type: String },

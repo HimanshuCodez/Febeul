@@ -1,5 +1,23 @@
 export const SHOPPING_GUIDES = [
     {
+        slug: 'satin-and-cotton-nightwear', title: 'Satin and cotton nightwear: read the fabric details',
+        description: 'Compare fibre composition, weave, fit and the information listed for your chosen nightwear before deciding what suits you.',
+        sections: [
+            { title: 'Weave and fibre are different details', paragraphs: ['Satin describes a weave or finish, while cotton is a fibre. A satin label alone does not tell you whether the garment contains polyester, silk or another fibre. Compare the composition listed on the actual product rather than assuming all satin items are the same.'] },
+            { title: 'Use the listing, measurements and your preferences', paragraphs: ['Look at the listed fibre percentages, included pieces and size options together. A loose fit and a close fit can feel different even in the same fabric. If stretch, lining or the body-fit range is not specified, ask support before ordering; a product photograph cannot establish those details.'] },
+            { title: 'Compare what is currently available', paragraphs: ['The products linked below show the current public catalog. Check each style’s own fabric and stock information. This guide does not mean a cotton version or a particular size is available when it is not listed.'] },
+        ],
+    },
+    {
+        slug: 'nightwear-care', title: 'How to care for nightwear: start with its care label',
+        description: 'Use the care instructions for the specific FEBEUL style and avoid treating every satin or lace garment as the same fabric.',
+        sections: [
+            { title: 'Check the garment before washing', paragraphs: ['Read the care instructions and composition listed for your chosen style, then follow the garment’s own care label. Satin is not a fibre and does not establish one universal washing method. If the instructions are missing or unclear, confirm with support before washing.'] },
+            { title: 'Do not assume machine washing or heat is suitable', paragraphs: ['Different fibres, trims and finishes can require different handling. Do not infer a safe water temperature, bleach use, ironing temperature or tumble-drying setting from the product name alone. Use those methods only when the care label allows them.'] },
+            { title: 'Keep the product details with your order', paragraphs: ['Save the listed composition and care information for the item you bought. For a question about a delivered garment, use your authenticated support area and identify the style; support can check the details without publishing your order information.'] },
+        ],
+    },
+    {
         slug: 'nightwear-size-guide', title: 'How to choose your nightwear size',
         description: 'Measure bust, waist and hips, convert centimetres to inches, and compare body measurements with the size information for each FEBEUL style.',
         sections: [

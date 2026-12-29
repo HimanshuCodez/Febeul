@@ -4,6 +4,7 @@ import userModel from '../models/userModel.js';
 import productModel from '../models/productModel.js';
 import { analyticsConfig } from './config.js';
 import { FUNNEL_STAGES } from './validation.js';
+import { AI_REFERRALS } from '../../shared/aiReferrals.js';
 
 const run = (model, pipeline) => model.aggregate(pipeline).option({ maxTimeMS: 10000, allowDiskUse: true });
 const retained = () => ({ expiresAt: { $gt: new Date() } });
@@ -13,11 +14,23 @@ const eventGroup = { $group: { _id: '$sessionId', visitorId: { $first: '$visitor
 const has = name => ({ $in: [name, '$names'] });
 const countIf = expression => ({ $sum: { $cond: [expression, 1, 0] } });
 
+export function aiReferralReport(range) {
+  return run(AnalyticsEvent, [
+    { $match: eventMatch(range) }, { $sort: { timestamp: 1, _id: 1 } },
+    { $group: { _id: '$sessionId', referral: { $first: '$referral' }, source: { $first: '$utm_source' }, names: { $addToSet: '$name' } } },
+    { $set: { platform: { $switch: { branches: AI_REFERRALS.map(platform => ({ case: { $or: [{ $in: [{ $ifNull: ['$referral', ''] }, platform.hosts] }, { $in: [{ $ifNull: ['$source', ''] }, platform.sources] }] }, then: platform.name })), default: '' } } } },
+    { $match: { platform: { $ne: '' } } },
+    { $group: { _id: '$platform', sessions: { $sum: 1 }, purchasingSessions: countIf(has('purchase')) } },
+    { $sort: { sessions: -1, _id: 1 } },
+  ]);
+}
+
 export async function summaryReport(range) {
   const match = eventMatch(range);
   const config = analyticsConfig();
   const cutoff = new Date(Date.now() - config.abandonmentMinutes * 60000);
-  const [visitors, sessions, activity, products, searches, sources, operational, payments, trackedPayments, abandonment] = await Promise.all([
+  const [aiReferrals, visitors, sessions, activity, products, searches, sources, operational, payments, trackedPayments, abandonment] = await Promise.all([
+    aiReferralReport(range),
     run(AnalyticsEvent, [
       { $match: match }, { $group: { _id: '$visitorId' } },
       { $lookup: { from: AnalyticsEvent.collection.name, let: { visitor: '$_id' }, pipeline: [{ $match: { ...retained(), timestamp: { $lt: range.start }, $expr: { $eq: ['$visitorId', '$$visitor'] } } }, { $limit: 1 }, { $project: { _id: 1 } }], as: 'earlier' } },
@@ -40,7 +53,7 @@ export async function summaryReport(range) {
     run(AnalyticsEvent, [{ $match: { ...match, name: 'checkout_started' } }, { $group: { _id: '$sessionId', checkoutAt: { $max: '$timestamp' } } }, { $lookup: { from: AnalyticsEvent.collection.name, let: { session: '$_id' }, pipeline: [{ $match: { ...retained(), $expr: { $eq: ['$sessionId', '$$session'] } } }, { $group: { _id: null, lastActivity: { $max: '$timestamp' }, purchaseAt: { $max: { $cond: [{ $eq: ['$name', 'purchase'] }, '$timestamp', null] } } } }], as: 'activity' } }, { $unwind: '$activity' }, { $group: { _id: null, checkouts: { $sum: 1 }, abandoned: countIf({ $and: [{ $lte: ['$activity.lastActivity', cutoff] }, { $lt: ['$activity.purchaseAt', '$checkoutAt'] }] }), purchased: countIf({ $gte: ['$activity.purchaseAt', '$checkoutAt'] }) } }]),
   ]);
   const sessionStats = first(sessions, { total: 0, purchasing: 0, product: 0, cart: 0, checkout: 0, purchase: 0 });
-  return { config, from: range.from, to: range.to, visitors: first(visitors, { total: 0, new: 0, returning: 0 }), sessions: sessionStats, conversionRate: sessionStats.total ? sessionStats.purchasing / sessionStats.total * 100 : 0, activity, products, searches, sources, operational, payments, trackedPayments, abandonment: first(abandonment, { checkouts: 0, abandoned: 0, purchased: 0 }) };
+  return { config, from: range.from, to: range.to, visitors: first(visitors, { total: 0, new: 0, returning: 0 }), sessions: sessionStats, conversionRate: sessionStats.total ? sessionStats.purchasing / sessionStats.total * 100 : 0, activity, products, searches, sources, aiReferrals, operational, payments, trackedPayments, abandonment: first(abandonment, { checkouts: 0, abandoned: 0, purchased: 0 }) };
 }
 
 function revenueReport(model, match) {

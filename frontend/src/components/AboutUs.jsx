@@ -25,7 +25,7 @@ export default function AboutUs() {
           <br /><br />
           We create pieces that feel gentle on the skin, effortlessly fit, and remind her that she is enough, just as she is.
           <br /><br />
-          Whether she’s dressing for a special moment or simply for herself, Lunia is here to make her feel 
+          Whether she’s dressing for a special moment or simply for herself, FEBEUL is here to make her feel 
           comfortable, confident, and truly seen.
           <br /><br />
           Febeul isn’t just lingerie.<br />

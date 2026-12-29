@@ -84,6 +84,7 @@ const Footer = () => {
               </h2>
               <ul className="space-y-2 text-sm">
                 <li><Link to="/" className="hover:text-white">Home</Link></li>
+                <li><Link to="/about" className="hover:text-white">About FEBEUL</Link></li>
                 
                 <li><Link to="/products/babydoll/type/above-knee-b-doll" className="hover:text-white">Babydoll</Link></li>
                 <li><Link to="/products/lingerie/type/teddy-choker-lingz" className="hover:text-white">Lingerie</Link></li>
@@ -107,7 +108,7 @@ const Footer = () => {
                 <li><Link to="/GrievanceRedressals" target="_blank" rel="noopener noreferrer" className="hover:text-white">Grievance Redressals</Link></li>
                 <li><Link to="/PaymentPolicy" target="_blank" rel="noopener noreferrer" className="hover:text-white">Payment Policy</Link></li>
                 <li><Link to="/Faq" target="_blank" rel="noopener noreferrer" className="hover:text-white">FAQs</Link></li>
-                <li><Link to="/support" target="_blank" rel="noopener noreferrer" className="hover:text-white">Contact Us</Link></li>
+                <li><Link to="/contact" target="_blank" rel="noopener noreferrer" className="hover:text-white">Contact Us</Link></li>
               </ul>
             </div>
 

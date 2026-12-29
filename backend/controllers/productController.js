@@ -55,6 +55,7 @@ const addProduct = async (req, res) => {
                         isActive: isActive === "false" ? false : true,
                         variations: processedVariations,
                         date: Date.now(),
+                        merchantFeedStatus: req.body.merchantFeedStatus || 'pending',
                         creator: {
                             name: req.userName || 'Admin',
                             email: req.userEmail || '',
@@ -273,6 +274,7 @@ const updateProduct = async (req, res) => {
         product.bestseller = bestseller === "true" ? true : false;
         product.isLuxePrive = isLuxePrive === "true" ? true : false;
         product.isActive = isActive === "false" ? false : true;
+        if (req.body.merchantFeedStatus !== undefined) product.merchantFeedStatus = req.body.merchantFeedStatus;
         product.styleCode = styleCode;
         product.countryOfOrigin = countryOfOrigin;
         product.manufacturer = manufacturer;

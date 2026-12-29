@@ -3,6 +3,7 @@ import { absoluteStorefrontUrl, categoryName, categorySlug, inStock, productPath
 import { heroImageProps } from '../../shared/responsiveImages.js';
 import { typographyFontUrl } from '../../shared/storefrontTypography.js';
 import { resolveStorefrontTheme, storefrontThemeStyle } from '../../shared/storefrontTheme.js';
+import { BUSINESS_CONTACT } from '../../shared/storefrontDiscovery.js';
 
 export const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, character => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[character]);
 export const safeJson = value => JSON.stringify(value).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
@@ -23,6 +24,9 @@ export function productSummary(product) {
 export function renderPageContent(page) {
     const nav = `<nav aria-label="Storefront">${link('/', 'FEBEUL')} · ${link('/products', 'Shop nightwear')} · ${link('/collections/satin-nightwear', 'Satin nightwear')} · ${link('/products/babydoll', 'Babydoll nightwear')} · ${link('/guides', 'Shopping guides')}</nav>`;
     let content = `<p>${escapeHtml(page.description)}</p>`;
+    if (page.breadcrumbSchema) content = `<nav aria-label="Breadcrumb">${page.breadcrumbSchema.itemListElement.map(crumb => link(new URL(crumb.item).pathname, crumb.name)).join(' / ')}</nav>${content}`;
+    if (page.type === 'policy') content += page.policy.content.map(section => `<section><h2>${escapeHtml(section.title)}</h2>${section.content.map(item => item.type === 'list' ? `<ul>${item.items.map(value => `<li>${escapeHtml(value)}</li>`).join('')}</ul>` : item.type === 'subheading' ? `<h3>${escapeHtml(item.text)}</h3>` : item.type === 'image' ? `<figure><img src="${escapeHtml(item.src)}" alt="${escapeHtml(item.alt)}" loading="lazy">${item.caption ? `<figcaption>${escapeHtml(item.caption)}</figcaption>` : ''}</figure>` : `<p>${escapeHtml(item.text)}</p>`).join('')}</section>`).join('');
+    if (page.type === 'brand') content += page.sections.map(section => `<section><h2>${escapeHtml(section.title)}</h2>${section.paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`).join('') + `<h2>Contact and shopping information</h2><p>${link('/products', 'Browse the collections')} · ${link('/guides', 'Read the shopping guides')} · ${link('/contact', 'Contact FEBEUL')}</p><p><a href="mailto:${BUSINESS_CONTACT.email}">${BUSINESS_CONTACT.email}</a> · <a href="${BUSINESS_CONTACT.whatsapp}">Chat on WhatsApp</a></p><p>${BUSINESS_CONTACT.city} · ${BUSINESS_CONTACT.hours}</p><p>${link('/support', 'Sign in for order support')}</p>`;
     if (page.type === 'home') content += `<h2>Explore the collections</h2><p>${[...new Set(page.products.map(product => product.category).filter(Boolean))].map(category => link(`/products/${categorySlug(category)}`, categoryName(categorySlug(category)))).join(' · ')}</p><h2>Choose with confidence</h2><p>${guideLinks()}</p>`;
     if (page.type === 'guides') content += `<p>${guideLinks()}</p>`;
     if (page.type === 'guide') content += page.guide.sections.map(section => `<section><h2>${escapeHtml(section.title)}</h2>${section.paragraphs.map(paragraph => `<p>${escapeHtml(paragraph)}</p>`).join('')}</section>`).join('') + `<p>${guideLinks()} · ${link('/ReturnRefund', 'Return & Refund policy')} · ${link('/GiftWrap', 'Gift wrap options')} · ${link('/support', 'Ask support')}</p>`;
@@ -56,7 +60,10 @@ export function renderHead(page) {
       <meta data-seo property="og:url" content="${escapeHtml(page.canonical)}">
       <meta data-seo property="og:image" content="${escapeHtml(image)}">
       <meta data-seo name="twitter:card" content="summary_large_image">
-      ${page.schema ? `<script data-seo id="seo-schema" type="application/ld+json">${safeJson(page.schema)}</script>` : ''}`;
+      ${page.schema ? `<script data-seo id="seo-schema" type="application/ld+json">${safeJson(page.schema)}</script>` : ''}
+      ${page.siteSchema ? `<script data-seo id="seo-website-schema" type="application/ld+json">${safeJson(page.siteSchema)}</script>` : ''}
+      ${page.breadcrumbSchema ? `<script data-seo id="seo-breadcrumb-schema" type="application/ld+json">${safeJson(page.breadcrumbSchema)}</script>` : ''}
+      ${page.bingVerification ? `<meta name="msvalidate.01" content="${escapeHtml(page.bingVerification)}">` : ''}`;
 }
 
 // Show the actual first collection while the application downloads. These links
