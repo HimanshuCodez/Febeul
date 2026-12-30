@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, ShoppingBag } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Loader2, ShoppingBag } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useReducedMotion } from 'framer-motion';
 import axios from 'axios';
@@ -9,10 +9,15 @@ import { getProductLink } from '../utils/productLinks';
 import './CartSuggestions.css';
 
 const money = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 2 });
-function productDetails(product) {
-  const options = (product.variations || []).flatMap(variation => (variation.sizes || []).filter(size => size.size && Number.isFinite(Number(size.price)) && Number(size.price) > 0).map(size => ({ variation, size })));
-  const available = options.filter(option => Number(option.size.stock) > 0);
-  const selected = [...(available.length ? available : options)].sort((a, b) => Number(a.size.price) - Number(b.size.price))[0];
+function productOptions(product) {
+  return (product.variations || []).flatMap((variation, variationIndex) => (variation.sizes || [])
+    .map((size, sizeIndex) => ({ key: `${variationIndex}:${sizeIndex}`, variation, size }))
+    .filter(({ size }) => size.size && Number.isFinite(Number(size.price)) && Number(size.price) > 0));
+}
+const canAdd = option => Boolean(option.variation.color) && Number(option.size.stock) > 0;
+function productDetails(product, options, choice) {
+  const available = options.filter(canAdd);
+  const selected = choice || [...(available.length ? available : options)].sort((a, b) => Number(a.size.price) - Number(b.size.price))[0];
   const variation = selected?.variation || product.variations?.[0] || {};
   const price = selected ? Number(selected.size.price) : null;
   const mrp = Number(selected?.size.mrp);
@@ -23,11 +28,64 @@ function productDetails(product) {
     price, mrp: Number.isFinite(mrp) && mrp > price ? mrp : null,
     discount: price && mrp > price ? Math.floor((1 - price / mrp) * 100) : 0,
     inStock: available.length > 0,
-    from: new Set((available.length ? available : options).map(option => Number(option.size.price))).size > 1,
+    from: !choice && new Set((available.length ? available : options).map(option => Number(option.size.price))).size > 1,
   };
 }
 
-export default function CartSuggestions() {
+function SuggestionCard({ product, onAddToCart, disabled }) {
+  const options = useMemo(() => productOptions(product), [product]);
+  const available = options.filter(canAdd);
+  const [selection, setSelection] = useState('');
+  const [adding, setAdding] = useState(false);
+  const addingRef = useRef(false);
+  const optionId = useId();
+  const choice = options.find(option => option.key === selection && canAdd(option)) || (available.length === 1 ? available[0] : undefined);
+  const details = productDetails(product, options, choice);
+  const submit = async event => {
+    event.preventDefault();
+    if (!choice || disabled || addingRef.current || !onAddToCart) return;
+    addingRef.current = true;
+    setAdding(true);
+    try { await onAddToCart(product, choice); }
+    finally { addingRef.current = false; setAdding(false); }
+  };
+
+  return <li className="cart-suggestions-item">
+    <article className="cart-suggestion-card">
+      <Link className="cart-suggestion-link" to={details.href} aria-label={`View ${product.name}`}>
+        <div className="cart-suggestion-image">
+          {details.image
+            ? <ResponsiveImage src={details.image} alt={product.name} width={400} height={500} imageWidth={400} sizes="(max-width: 639px) 46vw, (max-width: 1023px) 30vw, (max-width: 1279px) 23vw, 210px" />
+            : <div className="cart-suggestion-no-image"><ShoppingBag size={32} strokeWidth={1.25} aria-hidden="true" /><span>FEBEUL</span></div>}
+          {details.discount > 0 && <span className="cart-suggestion-discount">{details.discount}% off</span>}
+        </div>
+        <div className="cart-suggestion-details">
+          <p className="cart-suggestion-category">{product.category || 'FEBEUL collection'}</p>
+          <h3>{product.name}</h3>
+          <div className="cart-suggestion-price">
+            {details.price !== null
+              ? <><span>{details.from && <small>From </small>}{money.format(details.price)}</span>{details.mrp && <del>{money.format(details.mrp)}</del>}</>
+              : <span>See product details</span>}
+          </div>
+          <p className={`cart-suggestion-availability${details.inStock ? '' : ' is-unavailable'}`}>{details.inStock ? 'Available now' : 'Currently unavailable'}</p>
+        </div>
+      </Link>
+      <form className="cart-suggestion-actions" onSubmit={submit}>
+        <label htmlFor={optionId}>Colour &amp; size</label>
+        <select id={optionId} aria-label={`${product.name} colour and size`} required value={choice?.key || ''} disabled={disabled || adding || !available.length} onChange={event => setSelection(event.target.value)}>
+          <option value="" disabled>{available.length ? 'Choose an option' : 'No sizes available'}</option>
+          {options.map(option => <option key={option.key} value={option.key} disabled={!canAdd(option)}>{option.variation.color || 'Unspecified'} / {option.size.size}{canAdd(option) ? '' : ' (Sold out)'}</option>)}
+        </select>
+        <button type="submit" className="cart-suggestion-add" aria-label={`Add ${product.name} to cart`} aria-busy={adding} disabled={disabled || adding || !available.length}>
+          {adding ? <Loader2 size={15} className="motion-safe:animate-spin" aria-hidden="true" /> : <ShoppingBag size={15} aria-hidden="true" />}
+          {adding ? 'Adding…' : available.length ? 'Add to cart' : 'Out of stock'}
+        </button>
+      </form>
+    </article>
+  </li>;
+}
+
+export default function CartSuggestions({ onAddToCart, disabled = false }) {
   const [products, setProducts] = useState([]), [loading, setLoading] = useState(true), [error, setError] = useState('');
   const [previous, setPrevious] = useState(false), [next, setNext] = useState(false);
   const rail = useRef(null), request = useRef(null);
@@ -63,7 +121,7 @@ export default function CartSuggestions() {
     node.scrollBy({ left: direction * count * (width + gap), behavior: reduceMotion ? 'auto' : 'smooth' });
   };
   const keyboard = event => {
-    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    if (event.altKey || event.ctrlKey || event.metaKey || event.target.closest('select, input, textarea')) return;
     if (['ArrowLeft', 'ArrowRight'].includes(event.key)) { event.preventDefault(); scroll(event.key === 'ArrowRight' ? 1 : -1); }
     else if (event.target === rail.current && ['Home', 'End'].includes(event.key)) { event.preventDefault(); rail.current.scrollTo({ left: event.key === 'Home' ? 0 : rail.current.scrollWidth, behavior: reduceMotion ? 'auto' : 'smooth' }); }
   };
@@ -73,9 +131,6 @@ export default function CartSuggestions() {
     {loading ? <div className="cart-suggestions-skeleton" role="status"><span className="sr-only">Loading product suggestions…</span>{Array.from({ length: 5 }, (_, index) => <div key={index} aria-hidden="true"><div /><span /><span /></div>)}</div>
       : error ? <div className="cart-suggestions-message" role="status"><p>{error}</p><button type="button" onClick={() => void load()}>Retry suggestions</button></div>
         : !items.length ? <div className="cart-suggestions-message"><p>New styles will appear here soon.</p><Link to="/products">Browse the collection</Link></div>
-          : <ul ref={rail} id={`${id}-products`} className="cart-suggestions-rail" tabIndex={0} aria-label="Suggested products" aria-describedby={`${id}-help`} onKeyDown={keyboard}>{items.map(product => {
-            const details = productDetails(product);
-            return <li key={product._id} className="cart-suggestions-item"><Link className="cart-suggestion-card" to={details.href} aria-label={`View ${product.name}`}><div className="cart-suggestion-image">{details.image ? <ResponsiveImage src={details.image} alt={product.name} width={400} height={500} imageWidth={400} sizes="(max-width: 639px) 46vw, (max-width: 1023px) 30vw, (max-width: 1279px) 23vw, 210px" /> : <div className="cart-suggestion-no-image"><ShoppingBag size={32} strokeWidth={1.25} aria-hidden="true" /><span>FEBEUL</span></div>}{details.discount > 0 && <span className="cart-suggestion-discount">{details.discount}% off</span>}</div><div className="cart-suggestion-details"><p className="cart-suggestion-category">{product.category || 'FEBEUL collection'}</p><h3>{product.name}</h3><div className="cart-suggestion-price">{details.price !== null ? <><span>{details.from && <small>From </small>}{money.format(details.price)}</span>{details.mrp && <del>{money.format(details.mrp)}</del>}</> : <span>See product details</span>}</div><p className={`cart-suggestion-availability${details.inStock ? '' : ' is-unavailable'}`}>{details.inStock ? 'Available now' : 'Currently unavailable'}</p><span className="cart-suggestion-cta">View details <ChevronRight size={15} aria-hidden="true" /></span></div></Link></li>;
-          })}</ul>}
+          : <ul ref={rail} id={`${id}-products`} className="cart-suggestions-rail" tabIndex={0} aria-label="Suggested products" aria-describedby={`${id}-help`} onKeyDown={keyboard}>{items.map(product => <SuggestionCard key={product._id} product={product} onAddToCart={onAddToCart} disabled={disabled} />)}</ul>}
   </section>;
 }

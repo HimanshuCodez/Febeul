@@ -102,6 +102,25 @@ const Cart = () => {
     if (await mutateCart('remove-giftwrap', {}, 'Failed to remove gift wrap.')) toast.success('Gift wrap removed.');
   };
 
+  const handleAddSuggestion = async (product, option) => {
+    if (!isAuthenticated || !userId || !token) {
+      toast.error('Please log in to add items to your cart.');
+      navigate('/auth', { state: { from: '/cart' } });
+      return false;
+    }
+    const { variation, size } = option;
+    const existing = cartItems.find(item => item._id === product._id && item.size === size.size && item.color === variation.color);
+    if ((existing?.quantity || 0) >= Math.min(Number(size.stock), 99)) {
+      toast.error('You have reached the available quantity for this colour and size.');
+      return false;
+    }
+    const success = await mutateCart('add', {
+      itemId: product._id, size: size.size, color: variation.color,
+    }, 'Unable to add this product. Please try again.');
+    if (success) toast.success('Added to cart!');
+    return success;
+  };
+
   const subtotal = (cartItems || []).reduce(
     (sum, item) => {
       // item.price is now directly available from the backend response in getUserCart
@@ -330,7 +349,6 @@ const Cart = () => {
                   </button>
                 </div>
               )}
-              <p className="px-1 text-xs leading-5 text-stone-500">Changed your mind? Adjust quantities or remove items above. Your totals update automatically.</p>
             </section>
 
             <Motion.aside
@@ -388,7 +406,7 @@ const Cart = () => {
             </Motion.aside>
           </div>
         )}
-        <CartSuggestions />
+        <CartSuggestions onAddToCart={handleAddSuggestion} disabled={controlsDisabled} />
       </div>
     </main>
   );
