@@ -4,6 +4,8 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "test:cart-suggestions": "playwright test --config playwright.cart-suggestions.config.mjs",
+    "discovery:audit": "node scripts/check-discovery.mjs",
     "test:product-coupons": "playwright test --config playwright.product-coupons.config.mjs",
     "test:profile": "playwright test --config playwright.profile.config.mjs",
     "test:gift-offer": "playwright test --config playwright.gift-offer.config.mjs",

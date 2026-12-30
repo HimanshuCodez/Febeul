@@ -1,11 +1,57 @@
 import { test, expect } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { createSeoHandler } from '../../seo/compiled/storefront.mjs';
+import { publicDiscovery } from '../../../shared/storefrontDiscovery.js';
 
 const origin = 'http://127.0.0.1:5177';
 const products = JSON.parse(await readFile(new URL('../fixtures/seo-catalog.json', import.meta.url), 'utf8')).filter(product => product.isActive !== false && !product.isLuxePrive);
 const id = products[0]._id;
 const startupHero = { slides: [{ desktop: '/startup-desktop.svg', mobile: '/startup-mobile.svg', alt: 'Current featured collection', link: '/products' }], intervalSeconds: 8 };
+const savedPolicy = { policyName: 'ReturnRefund', pageTitle: 'Published returns and refunds', content: [{ title: 'Saved policy terms', content: [{ type: 'paragraph', text: 'Check the saved exclusions and contact support before requesting a return.' }] }] };
+const discovery = publicDiscovery({ sameAs: ['https://www.instagram.com/febeul.official'], policies: [savedPolicy] });
+async function serveDiscoveryPage(page, path) {
+  const handler = createSeoHandler({ loadCatalog: async () => products, loadDiscovery: async () => discovery });
+  const response = { setHeader() {}, end(body) { this.body = body; } };
+  await handler({ method: 'GET', url: path }, response);
+  await page.route(origin + path, route => route.fulfill({ contentType: 'text/html', body: response.body }));
+}
+
+test('brand, contact and saved policy pages expose useful content without JavaScript', async ({ browser }) => {
+  const context = await browser.newContext({ javaScriptEnabled: false });
+  try {
+    const page = await context.newPage(); await fixture(page);
+    for (const [path, heading] of [['/about', 'About FEBEUL'], ['/contact', 'Contact FEBEUL'], ['/ReturnRefund', savedPolicy.pageTitle]]) {
+      await serveDiscoveryPage(page, path); await page.goto(origin + path);
+      await expect(page.getByRole('heading', { level: 1, name: heading, exact: true })).toBeVisible();
+      await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', `https://www.febeul.com${path}`);
+      await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'index,follow,max-image-preview:large');
+      if (path === '/ReturnRefund') await expect(page.getByText(savedPolicy.content[0].content[0].text, { exact: true })).toBeVisible();
+      else await expect(page.getByRole('link', { name: 'Support@Febeul.com', exact: true })).toBeVisible();
+    }
+  } finally { await context.close(); }
+});
+
+test('brand links and saved policies preserve content and metadata after React navigation', async ({ page }) => {
+  const errors = await fixture(page);
+  await page.route('**/api/cms/storefront_discovery', route => route.fulfill({ json: { success: true, content: discovery } }));
+  await page.route('**/api/policy/ReturnRefund', route => route.fulfill({ json: savedPolicy }));
+  await serveDiscoveryPage(page, '/about'); await page.goto(origin + '/about');
+  await expect(page.locator('header[data-active-theme]')).toBeVisible();
+  await page.locator('main').getByRole('link', { name: 'Contact FEBEUL', exact: true }).click();
+  await expect(page).toHaveTitle('Contact FEBEUL | FEBEUL');
+  await expect(page.locator('main').getByRole('heading', { level: 1, name: 'Contact FEBEUL', exact: true })).toBeVisible();
+  for (const width of [320, 390, 1440]) {
+    await page.setViewportSize({ width, height: 1000 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
+  await page.locator('main').getByRole('link', { name: 'Returns and refunds', exact: true }).click();
+  await expect(page).toHaveTitle(`${savedPolicy.pageTitle} | FEBEUL`);
+  await expect(page.getByRole('heading', { level: 1, name: savedPolicy.pageTitle, exact: true })).toBeVisible();
+  await expect(page.getByText(savedPolicy.content[0].content[0].text, { exact: true })).toBeVisible();
+  await expect(page.locator('head meta[name="robots"]')).toHaveAttribute('content', 'index,follow,max-image-preview:large');
+  await expect(page.locator('head link[rel="canonical"]')).toHaveAttribute('href', 'https://www.febeul.com/ReturnRefund');
+  expect(errors).toEqual([]);
+});
 async function startupHtml(theme = 'none') {
   const handler = createSeoHandler({ loadCatalog: async () => products, loadBootstrap: async () => ({ settings: { maintenanceMode: false }, typographySettings: {}, themeSettings: { activeTheme: theme }, hero_carousel: startupHero }) });
   const response = { setHeader() {}, end(body) { this.body = body; } };

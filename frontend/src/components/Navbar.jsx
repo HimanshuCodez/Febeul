@@ -331,9 +331,9 @@ export default function Header() {
                 {/* Desktop Menu */}
                 {isDesktop && <div className="w-full px-4 sm:px-6 lg:px-5 hidden md:block"> {/* Only show on desktop */}
                   <div className="flex h-14 items-center">
-                    <div className="christmas-category-links flex w-full items-center justify-around">
+                    <div className="christmas-category-links relative flex w-full items-center justify-around">
                       {navigation.filter(item => item.title !== "BESTSELLERS").map((item, index) => (
-                        <div key={index} className="relative group">
+                        <div key={index} className={`${item.megaMenu ? 'static' : 'relative'} group`}>
                           <Link
                             to={item.megaMenu ? "#" : (
                               item.title === "GIFT WRAP 🎁"
@@ -369,11 +369,7 @@ export default function Header() {
                           {/* Mega Menu */}
                           {item.megaMenu && (
                             <div
-                              className={`absolute z-10 mt-0 w-[750px] bg-white border border-[#f9aeaf] rounded-md shadow-lg opacity-0 group-hover:opacity-100 invisible group-hover:visible transition-all duration-200 p-6 ${
-                                index <= 1
-                                  ? "left-0"
-                                  : "left-1/2 transform -translate-x-1/2"
-                              }`}
+                              className="absolute left-1/2 top-full z-10 mt-0 w-[750px] max-w-[calc(100vw-2rem)] -translate-x-1/2 rounded-md border border-[#f9aeaf] bg-white p-6 shadow-lg opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 invisible group-hover:visible group-focus-within:visible transition-all duration-200"
                             >
                               <div className="grid grid-cols-4 gap-6">
                                 {Object.entries(item.megaMenu).map(

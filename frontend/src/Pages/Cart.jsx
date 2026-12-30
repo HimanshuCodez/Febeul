@@ -6,6 +6,7 @@ import useAuthStore from "../store/authStore";
 import axios from "axios";
 import { toast } from "react-hot-toast";
 import { getProductLink } from '../utils/productLinks';
+import CartSuggestions from '../components/CartSuggestions';
 
 const backendUrl = import.meta.env.VITE_BACKEND_URL;
 
@@ -387,6 +388,7 @@ const Cart = () => {
             </Motion.aside>
           </div>
         )}
+        <CartSuggestions />
       </div>
     </main>
   );

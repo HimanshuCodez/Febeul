@@ -3,7 +3,7 @@ import config from './playwright.analytics.config.mjs';
 
 export default defineConfig({
   ...config,
-  testMatch: ['checkout.spec.mjs', 'cart-coupons.spec.mjs', 'analytics.spec.mjs'],
+  testMatch: ['checkout.spec.mjs', 'cart-coupons.spec.mjs'],
   outputDir: './test-results/checkout',
   webServer: config.webServer[0],
 });

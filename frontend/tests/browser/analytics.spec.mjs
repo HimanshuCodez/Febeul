@@ -125,11 +125,11 @@ test('product view, add-to-bag and cart quantity/removal events follow actual UI
   expect(data.events.filter(event => event.name === 'product_view')).toHaveLength(1);
   expect(data.events.filter(event => event.name === 'add_to_cart')).toHaveLength(1);
   await page.goto(`${shop}/cart`, { waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: '+', exact: true }).click();
+  await page.getByRole('button', { name: 'Increase quantity of Rose Lace Set', exact: true }).click();
   await expect.poll(() => data.calls.filter(call => call.path === '/api/cart/update').length).toBe(1);
-  await page.getByRole('button', { name: '-', exact: true }).click();
+  await page.getByRole('button', { name: 'Decrease quantity of Rose Lace Set', exact: true }).click();
   await expect.poll(() => data.calls.filter(call => call.path === '/api/cart/update').length).toBe(2);
-  await page.getByRole('button', { name: '-', exact: true }).click();
+  await page.getByRole('button', { name: 'Decrease quantity of Rose Lace Set', exact: true }).click();
   await expect.poll(() => data.calls.filter(call => call.path === '/api/cart/remove').length).toBe(1);
   await flush(page);
   expect(data.events.filter(event => event.name === 'remove_from_cart')).toHaveLength(2);
@@ -183,8 +183,14 @@ test('User Tracking dashboard uses existing sidebar route, handles empty results
   await expect.poll(() => seen.some(url => url.searchParams.get('from') === '2026-10-01')).toBe(true);
   fail = true; await page.getByRole('button', { name: 'Refresh', exact: true }).click();
   await expect(page.getByRole('alert').first()).toContainText('Test service unavailable');
-  fail = false; await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
+  fail = false;
+  metrics.aiReferrals = [{ _id: 'ChatGPT', sessions: 7, purchasingSessions: 2 }];
+  metrics.sessions.total = 7; metrics.sessions.purchasing = 2;
+  await page.getByRole('button', { name: 'Retry', exact: true }).first().click();
   await expect(page.getByRole('heading', { name: 'Popular products' })).toBeVisible();
+  const ai = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Observed AI referrals', exact: true }) });
+  await expect(ai.getByRole('row').last().getByRole('cell')).toHaveText(['ChatGPT', '7', '2']);
+  await expect(ai).toContainText('These counts do not prove a citation');
   await page.screenshot({ path: test.info().outputPath('analytics-dashboard.png'), fullPage: true });
 });
 
